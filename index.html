@@ -1630631,7 +1630631,50 @@ var MenuParticleSystem = (function() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
   }
-  // ==================== HIGH-POLY MONSTER MODELS BATCH 1-50 ====================
+  function animate() {
+    if (!initialized || !canvas) return;
+    var menuEl = document.getElementById("menuOverlay");
+    if (menuEl && menuEl.classList.contains("hidden")) {
+      requestAnimationFrame(animate);
+      return;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.pulse += 0.02;
+      if (p.x < 0) p.x = canvas.width;
+      if (p.x > canvas.width) p.x = 0;
+      if (p.y < 0) p.y = canvas.height;
+      if (p.y > canvas.height) p.y = 0;
+      var pulseAlpha = p.alpha * (0.5 + Math.sin(p.pulse) * 0.5);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(245, 200, 66, " + pulseAlpha.toFixed(3) + ")";
+      ctx.fill();
+      for (var j = i + 1; j < particles.length; j++) {
+        var p2 = particles[j];
+        var dx = p.x - p2.x;
+        var dy = p.y - p2.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 120) {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p2.x, p2.y);
+          var lineAlpha = (1 - dist / 120) * 0.08;
+          ctx.strokeStyle = "rgba(245, 200, 66, " + lineAlpha.toFixed(3) + ")";
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+  return { init: init };
+})();
+
+// ==================== HIGH-POLY MONSTER MODELS BATCH 1-50 ====================
 function SBM_HiPolyMonster_0001() {
   var group = new THREE.Group();
   group.name = "HiPoly_Specter_1";
@@ -1748032,48 +1748075,6 @@ var SBM_AchievementSystemV2 = (function() {
   return { achievements: achievements, unlocked: unlocked, checkAchievement: checkAchievement };
 })();
 
-function animate() {
-    if (!initialized || !canvas) return;
-    var menuEl = document.getElementById("menuOverlay");
-    if (menuEl && menuEl.classList.contains("hidden")) {
-      requestAnimationFrame(animate);
-      return;
-    }
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (var i = 0; i < particles.length; i++) {
-      var p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.pulse += 0.02;
-      if (p.x < 0) p.x = canvas.width;
-      if (p.x > canvas.width) p.x = 0;
-      if (p.y < 0) p.y = canvas.height;
-      if (p.y > canvas.height) p.y = 0;
-      var pulseAlpha = p.alpha * (0.5 + Math.sin(p.pulse) * 0.5);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(245, 200, 66, " + pulseAlpha.toFixed(3) + ")";
-      ctx.fill();
-      for (var j = i + 1; j < particles.length; j++) {
-        var p2 = particles[j];
-        var dx = p.x - p2.x;
-        var dy = p.y - p2.y;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 120) {
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p2.x, p2.y);
-          var lineAlpha = (1 - dist / 120) * 0.08;
-          ctx.strokeStyle = "rgba(245, 200, 66, " + lineAlpha.toFixed(3) + ")";
-          ctx.lineWidth = 0.5;
-          ctx.stroke();
-        }
-      }
-    }
-    requestAnimationFrame(animate);
-  }
-  return { init: init };
-})();
 
 var LoadingAnimSystem = (function() {
   var canvas, ctx, initialized = false;
