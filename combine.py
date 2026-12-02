@@ -921,16 +921,30 @@ def main():
     p2 = read_part('part2_combat.js')
     p3 = read_part('part3_systems.js')
     p4 = PART4
-    
+
+    # 安全保护：当前 index.html 是已经演进了很久的完整版（约 98MB / 67 万行），
+    # 本脚本引用的 part1/part2/part3 文件已缺失，模板也远落后于实际版本，
+    # 无法复现完整游戏。若强行运行会用残缺模板覆盖掉可玩的游戏，故直接中止。
+    out_path = os.path.join(BASE, 'index.html')
+    if os.path.exists(out_path) and os.path.getsize(out_path) > 1_000_000:
+        size_mb = os.path.getsize(out_path) / 1e6
+        missing = [n for n in ('part1_engine.js', 'part2_combat.js', 'part3_systems.js')
+                   if not os.path.exists(os.path.join(BASE, n))]
+        print(f'⚠️  检测到现有 index.html 为完整版（{size_mb:.1f} MB）。')
+        print('    本脚本已过时且无法复现它，为避免破坏可玩游戏，已中止。')
+        if missing:
+            print('    缺失的分片文件: ' + ', '.join(missing))
+        print('    请直接编辑 index.html，或先恢复缺失的分片文件并更新模板。')
+        return
+
     html = HTML_TEMPLATE.replace('__PART1__', p1)
     html = html.replace('__PART2__', p2)
     html = html.replace('__PART3__', p3)
     html = html.replace('__PART4__', p4)
-    
-    out_path = os.path.join(BASE, 'index.html')
+
     with open(out_path, 'w', encoding='utf-8') as f:
         f.write(html)
-    
+
     size = len(html)
     print(f'Generated index.html: {size} bytes ({size//1024} KB)')
 
