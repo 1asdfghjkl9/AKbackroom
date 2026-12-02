@@ -388,13 +388,12 @@ canvas{display:block}
 <div id="jumpscare"><canvas id="jumpscareCanvas" width="800" height="600"></canvas></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/OutputPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script>
 // ===== GAME STATE =====
 const Game = {
@@ -13071,9 +13070,6 @@ function initGame() {
     0.6, 0.4, 0.85
   );
   Game.composer.addPass(bloomPass);
-  if (THREE.OutputPass) {
-    Game.composer.addPass(new THREE.OutputPass());
-  }
   Game.bloomPass = bloomPass;
 
   AudioSystem.init();
@@ -43737,7 +43733,11 @@ const GameLoop = {
       this.variableUpdate(dt);
     }
     if (typeof game !== 'undefined' && game.renderer && game.scene && game.camera) {
-      game.renderer.render(game.scene, game.camera);
+      if (game.composer) {
+        game.composer.render();
+      } else {
+        game.renderer.render(game.scene, game.camera);
+      }
     }
     requestAnimationFrame(this.tick.bind(this));
   },
@@ -49440,13 +49440,29 @@ const GameInit = {
         this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
         this.renderer = new THREE.WebGLRenderer({ antialias: GameSettings.get('antiAliasing') });
         this.renderer.setSize(window.innerWidth, window.innerHeight);
-        this.renderer.setPixelRatio(window.devicePixelRatio);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.physicallyCorrectLights = true;
         this.renderer.outputEncoding = THREE.sRGBEncoding;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.0;
+        // Post-processing: bloom for cinematic glow
+        this.composer = null;
+        if (typeof THREE.EffectComposer !== 'undefined' && typeof THREE.UnrealBloomPass !== 'undefined') {
+          try {
+            this.composer = new THREE.EffectComposer(this.renderer);
+            this.composer.addPass(new THREE.RenderPass(this.scene, this.camera));
+            var bloomPass = new THREE.UnrealBloomPass(
+              new THREE.Vector2(window.innerWidth, window.innerHeight),
+              0.5, 0.4, 0.85
+            );
+            this.composer.addPass(bloomPass);
+          } catch (e) {
+            console.warn('Bloom init failed, fallback to direct render:', e);
+            this.composer = null;
+          }
+        }
         document.body.appendChild(this.renderer.domElement);
         
         // Player setup
@@ -49514,6 +49530,7 @@ const GameInit = {
           self.camera.aspect = window.innerWidth / window.innerHeight;
           self.camera.updateProjectionMatrix();
           self.renderer.setSize(window.innerWidth, window.innerHeight);
+          if (self.composer) self.composer.setSize(window.innerWidth, window.innerHeight);
         });
         
         // Start game loop
@@ -49554,6 +49571,8 @@ const GameInit = {
         // Add lighting
         var ambient = new THREE.AmbientLight(0xffffff, theme.brightness * 0.3);
         self.scene.add(ambient);
+        var hemiLight = new THREE.HemisphereLight(0xb0c4de, 0x2a1f14, theme.brightness * 0.4);
+        self.scene.add(hemiLight);
         var dirLight = new THREE.DirectionalLight(0xffffff, theme.brightness);
         dirLight.position.set(10, 20, 10);
         dirLight.castShadow = true;
@@ -49565,6 +49584,7 @@ const GameInit = {
         dirLight.shadow.camera.right = 50;
         dirLight.shadow.camera.top = 50;
         dirLight.shadow.camera.bottom = -50;
+        dirLight.shadow.camera.updateProjectionMatrix();
         self.scene.add(dirLight);
         
         // Generate level geometry
