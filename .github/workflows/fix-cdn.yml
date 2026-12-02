@@ -1,0 +1,36 @@
+name: Fix AKbackroom (CDN + 画质优化)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'fix_cdn.py'
+      - 'enhance.py'
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Apply CDN fix
+        run: python3 fix_cdn.py index.html
+
+      - name: Apply 画质优化
+        run: python3 enhance.py index.html
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if git diff --cached --quiet; then
+            echo "No changes to index.html, skipping commit."
+          else
+            git commit -m "fix: CDN 修复（jsdelivr→unpkg + 移除 OutputPass）+ 画质优化（软阴影/bloom/环境光/阴影修复）"
+            git push
+            echo "Pushed to main."
+          fi
