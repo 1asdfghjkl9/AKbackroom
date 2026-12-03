@@ -72,6 +72,15 @@ canvas{display:block}
 /* Damage indicator */
 #damageVignette{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9;box-shadow:inset 0 0 100px rgba(255,0,0,0);transition:box-shadow 0.1s}
 
+/* 狙击镜遮罩：圆形镜片视野，外部变暗 */
+#scopeOverlay{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:8;opacity:0;transition:opacity 0.15s;background:radial-gradient(circle at 50% 50%,transparent 28%,rgba(0,0,0,0.92) 28.5%,rgba(0,0,0,0.98) 45%)}
+#scopeOverlay.show{opacity:1}
+#scopeReticle{position:fixed;top:50%;left:50%;width:100%;height:100%;transform:translate(-50%,-50%);pointer-events:none;z-index:8;opacity:0;transition:opacity 0.15s}
+#scopeReticle.show{opacity:1}
+#scopeReticle .s-cross-h{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);pointer-events:none}
+#scopeReticle .s-cross-v{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.8);pointer-events:none}
+#scopeReticle .s-ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:2px solid rgba(0,0,0,0.8);border-radius:50%;pointer-events:none}
+
 /* Message */
 #messageBox{position:absolute;top:28%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:bold;text-shadow:0 0 8px #000;text-align:center;z-index:15;opacity:0;transition:opacity 0.3s}
 #messageBox.show{opacity:1}
@@ -244,6 +253,12 @@ canvas{display:block}
 
 <div id="hud">
   <div id="damageVignette"></div>
+  <div id="scopeOverlay"></div>
+  <div id="scopeReticle">
+    <div class="s-cross-h" style="width:60%;height:1px"></div>
+    <div class="s-cross-v" style="width:1px;height:60%"></div>
+    <div class="s-ring" style="width:180px;height:180px"></div>
+  </div>
   <canvas id="minimapCanvas" width="150" height="150" style="position:absolute;top:15px;left:15px;background:rgba(0,0,0,0.6);border:1px solid #333;border-radius:4px"></canvas>
   
   <div id="statsContainer">
@@ -433,26 +448,26 @@ const CONFIG = {
   playerHeight: 1.7, playerRadius: 0.35, walkSpeed: 5, sprintSpeed: 8, crouchSpeed: 2.5,
   jumpForce: 6, gravity: 20, mouseSensitivity: 0.002,
   levels: [
-    { name: "The Lobby", desc: "黄色壁纸的房间永无止境。荧光灯嗡嗡作响，空气中弥漫着潮味。", wallColor: 0xc4a847, floorColor: 0x8a7a2e, ceilColor: 0xc4a847, fogColor: 0x2a2410, ambientIntensity: 0.35, lightColor: 0xfff4d0, monsterTypes: ['hound','smiler'], roomCount: 15 },
-    { name: "Habitable Zone", desc: "混凝土仓库。冷光灯下，每个角落都可能藏着东西。", wallColor: 0x888888, floorColor: 0x555555, ceilColor: 0x666666, fogColor: 0x1a1a1a, ambientIntensity: 0.28, lightColor: 0xffffff, monsterTypes: ['stalker','hound'], roomCount: 18 },
-    { name: "Pipe Dreams", desc: "管道隧道错综复杂，应急灯勉强照亮前方几米。", wallColor: 0x6b3a1a, floorColor: 0x3a2010, ceilColor: 0x4a2818, fogColor: 0x1a0a05, ambientIntensity: 0.18, lightColor: 0xff6644, monsterTypes: ['skinstealer','stalker'], roomCount: 22 },
-    { name: "Electrical Station", desc: "电气机房。火花四溅，不自然的笑声在远处回荡。", wallColor: 0x2a4a6a, floorColor: 0x1a2a3a, ceilColor: 0x223348, fogColor: 0x05101a, ambientIntensity: 0.22, lightColor: 0x44aaff, monsterTypes: ['partygoer','skinstealer'], roomCount: 20 },
+    { name: "The Lobby", desc: "黄色壁纸的房间永无止境。荧光灯嗡嗡作响，空气中弥漫着潮味。", wallColor: 0xc4a847, floorColor: 0x8a7a2e, ceilColor: 0xc4a847, fogColor: 0x2a2410, ambientIntensity: 0.35, lightColor: 0xfff4d0, monsterTypes: ['hound','smiler','crawler','spider'], roomCount: 15 },
+    { name: "Habitable Zone", desc: "混凝土仓库。冷光灯下，每个角落都可能藏着东西。", wallColor: 0x888888, floorColor: 0x555555, ceilColor: 0x666666, fogColor: 0x1a1a1a, ambientIntensity: 0.28, lightColor: 0xffffff, monsterTypes: ['stalker','hound','weeper','glitch'], roomCount: 18 },
+    { name: "Pipe Dreams", desc: "管道隧道错综复杂，应急灯勉强照亮前方几米。", wallColor: 0x6b3a1a, floorColor: 0x3a2010, ceilColor: 0x4a2818, fogColor: 0x1a0a05, ambientIntensity: 0.18, lightColor: 0xff6644, monsterTypes: ['skinstealer','stalker','crawler','wraith'], roomCount: 22 },
+    { name: "Electrical Station", desc: "电气机房。火花四溅，不自然的笑声在远处回荡。", wallColor: 0x2a4a6a, floorColor: 0x1a2a3a, ceilColor: 0x223348, fogColor: 0x05101a, ambientIntensity: 0.22, lightColor: 0x44aaff, monsterTypes: ['partygoer','skinstealer','siren','doll'], roomCount: 20 },
     { name: "Run For Your Life", desc: "跑。不要回头。不要停下。", wallColor: 0x4a0000, floorColor: 0x2a0000, ceilColor: 0x3a0000, fogColor: 0x1a0000, ambientIntensity: 0.12, lightColor: 0xff0000, monsterTypes: ['hound','stalker','smiler','skinstealer','partygoer'], roomCount: 1, isChase: true },
-    { name: "The Poolrooms", desc: "无尽的水上迷宫。瓷砖反射着冷光，水面下似乎有什么在游动。", wallColor: 0x4a8a8a, floorColor: 0x2a6a6a, ceilColor: 0x3a7a7a, fogColor: 0x0a2a2a, ambientIntensity: 0.3, lightColor: 0xaaffff, monsterTypes: ['smiler','skinstealer'], roomCount: 16 },
-    { name: "Thermal Halls", desc: "炽热的走廊。蒸汽从管道中喷涌，温度让人难以呼吸。", wallColor: 0x8a4a2a, floorColor: 0x5a2a1a, ceilColor: 0x6a3a2a, fogColor: 0x2a0a05, ambientIntensity: 0.2, lightColor: 0xff8844, monsterTypes: ['hound','partygoer'], roomCount: 19 },
-    { name: "The Abandoned Mall", desc: "废弃商场。扶梯早已停转，橱窗后的假人似乎在看着你。", wallColor: 0x6a6a7a, floorColor: 0x4a4a5a, ceilColor: 0x5a5a6a, fogColor: 0x1a1a2a, ambientIntensity: 0.25, lightColor: 0xddddff, monsterTypes: ['stalker','smiler','partygoer'], roomCount: 24 },
-    { name: "The Hive", desc: "活体组织构成的墙壁。某种巨大生物的巢穴。心跳声无处不在。", wallColor: 0x7a2a3a, floorColor: 0x4a1a2a, ceilColor: 0x5a2a3a, fogColor: 0x1a050a, ambientIntensity: 0.15, lightColor: 0xff4466, monsterTypes: ['skinstealer','hound','stalker'], roomCount: 21 },
-    { name: "The Threshold", desc: "后室的核心。现实与虚空的交界。编排者——曾经的探员#0000——在此等待终结。", wallColor: 0x2a2a4a, floorColor: 0x1a1a2a, ceilColor: 0x2a2a3a, fogColor: 0x05050a, ambientIntensity: 0.1, lightColor: 0xaaaaff, monsterTypes: ['hound','stalker','smiler','skinstealer','partygoer'], roomCount: 1, isChase: true },
+    { name: "The Poolrooms", desc: "无尽的水上迷宫。瓷砖反射着冷光，水面下似乎有什么在游动。", wallColor: 0x4a8a8a, floorColor: 0x2a6a6a, ceilColor: 0x3a7a7a, fogColor: 0x0a2a2a, ambientIntensity: 0.3, lightColor: 0xaaffff, monsterTypes: ['smiler','skinstealer','siren','hollow'], roomCount: 16 },
+    { name: "Thermal Halls", desc: "炽热的走廊。蒸汽从管道中喷涌，温度让人难以呼吸。", wallColor: 0x8a4a2a, floorColor: 0x5a2a1a, ceilColor: 0x6a3a2a, fogColor: 0x2a0a05, ambientIntensity: 0.2, lightColor: 0xff8844, monsterTypes: ['hound','partygoer','brute','swarm'], roomCount: 19 },
+    { name: "The Abandoned Mall", desc: "废弃商场。扶梯早已停转，橱窗后的假人似乎在看着你。", wallColor: 0x6a6a7a, floorColor: 0x4a4a5a, ceilColor: 0x5a5a6a, fogColor: 0x1a1a2a, ambientIntensity: 0.25, lightColor: 0xddddff, monsterTypes: ['stalker','smiler','partygoer','doll','shadow'], roomCount: 24 },
+    { name: "The Hive", desc: "活体组织构成的墙壁。某种巨大生物的巢穴。心跳声无处不在。", wallColor: 0x7a2a3a, floorColor: 0x4a1a2a, ceilColor: 0x5a2a3a, fogColor: 0x1a050a, ambientIntensity: 0.15, lightColor: 0xff4466, monsterTypes: ['skinstealer','hound','stalker','spider','swarm'], roomCount: 21 },
+    { name: "The Threshold", desc: "后室的核心。现实与虚空的交界。编排者——曾经的探员#0000——在此等待终结。", wallColor: 0x2a2a4a, floorColor: 0x1a1a2a, ceilColor: 0x2a2a3a, fogColor: 0x05050a, ambientIntensity: 0.1, lightColor: 0xaaaaff, monsterTypes: ['hound','stalker','smiler','skinstealer','partygoer','titan','abomination'], roomCount: 1, isChase: true },
 
     // ===== 第二章：崩塌之后 =====
-    { name: "The Subway", desc: "编排者死后，后室开始崩塌。你在虚空中坠落，醒来时身处一座无尽的地铁隧道。", wallColor: 0x3a3530, floorColor: 0x2a2520, ceilColor: 0x2a2520, fogColor: 0x0a0805, ambientIntensity: 0.15, lightColor: 0xffaa44, monsterTypes: ['hound','skinstealer'], roomCount: 8 },
-    { name: "The Library", desc: "无尽的书架延伸到视线尽头。每本书都记录着一个被困在后室的灵魂的故事。", wallColor: 0x4a3a2a, floorColor: 0x3a2a1a, ceilColor: 0x5a4a3a, fogColor: 0x100805, ambientIntensity: 0.2, lightColor: 0xddcc88, monsterTypes: ['stalker','smiler'], roomCount: 9 },
-    { name: "The Parking Garage", desc: "混凝土柱子组成的迷宫。你的脚步声在空旷中回荡，但你听到的回声不止一种。", wallColor: 0x4a4a4a, floorColor: 0x3a3a3a, ceilColor: 0x3a3a3a, fogColor: 0x080808, ambientIntensity: 0.18, lightColor: 0xffffaa, monsterTypes: ['hound','partygoer','skinstealer'], roomCount: 10 },
-    { name: "The Mirror Maze", desc: "镜面组成的走廊。你的倒影开始拥有自己的意志。不要盯着镜子里的自己太久。", wallColor: 0x6a6a8a, floorColor: 0x2a2a3a, ceilColor: 0x5a5a7a, fogColor: 0x0a0a15, ambientIntensity: 0.12, lightColor: 0xaaaadd, monsterTypes: ['stalker','smiler'], roomCount: 8 },
-    { name: "The Cinema", desc: "废弃的电影院里，银幕上播放着你从未经历过的记忆。座位上坐着不该存在的东西。", wallColor: 0x5a2a2a, floorColor: 0x3a1a1a, ceilColor: 0x4a1a1a, fogColor: 0x0a0303, ambientIntensity: 0.1, lightColor: 0xff8844, monsterTypes: ['partygoer','smiler','stalker'], roomCount: 7 },
-    { name: "The Hospital", desc: "后室的伤病都被送到这里。病床上的痕迹暗示，没有人在这里康复过。", wallColor: 0x8a8a8a, floorColor: 0x6a6a6a, ceilColor: 0x9a9a9a, fogColor: 0x0a0a0a, ambientIntensity: 0.22, lightColor: 0xeeeeff, monsterTypes: ['skinstealer','hound','stalker'], roomCount: 9 },
-    { name: "The Toy Store", desc: "货架上的毛绒玩具都在看着你。当你的视线移开时，它们的位置发生了变化。", wallColor: 0x4a2a4a, floorColor: 0x3a1a3a, ceilColor: 0x5a3a5a, fogColor: 0x0a050a, ambientIntensity: 0.2, lightColor: 0xddaadd, monsterTypes: ['partygoer','skinstealer'], roomCount: 8 },
-    { name: "The Catacombs", desc: "由无数骨骼堆砌的地下墓穴。墙壁会低语，它们曾是和你一样的探员。", wallColor: 0x5a4a3a, floorColor: 0x4a3a2a, ceilColor: 0x3a2a1a, fogColor: 0x050302, ambientIntensity: 0.08, lightColor: 0xff6633, monsterTypes: ['hound','stalker','smiler','skinstealer','partygoer'], roomCount: 10 },
+    { name: "The Subway", desc: "编排者死后，后室开始崩塌。你在虚空中坠落，醒来时身处一座无尽的地铁隧道。", wallColor: 0x3a3530, floorColor: 0x2a2520, ceilColor: 0x2a2520, fogColor: 0x0a0805, ambientIntensity: 0.15, lightColor: 0xffaa44, monsterTypes: ['hound','skinstealer','crawler','brute'], roomCount: 8 },
+    { name: "The Library", desc: "无尽的书架延伸到视线尽头。每本书都记录着一个被困在后室的灵魂的故事。", wallColor: 0x4a3a2a, floorColor: 0x3a2a1a, ceilColor: 0x5a4a3a, fogColor: 0x100805, ambientIntensity: 0.2, lightColor: 0xddcc88, monsterTypes: ['stalker','smiler','wraith','shadow'], roomCount: 9 },
+    { name: "The Parking Garage", desc: "混凝土柱子组成的迷宫。你的脚步声在空旷中回荡，但你听到的回声不止一种。", wallColor: 0x4a4a4a, floorColor: 0x3a3a3a, ceilColor: 0x3a3a3a, fogColor: 0x080808, ambientIntensity: 0.18, lightColor: 0xffffaa, monsterTypes: ['hound','partygoer','skinstealer','brute'], roomCount: 10 },
+    { name: "The Mirror Maze", desc: "镜面组成的走廊。你的倒影开始拥有自己的意志。不要盯着镜子里的自己太久。", wallColor: 0x6a6a8a, floorColor: 0x2a2a3a, ceilColor: 0x5a5a7a, fogColor: 0x0a0a15, ambientIntensity: 0.12, lightColor: 0xaaaadd, monsterTypes: ['stalker','smiler','hollow','shadow'], roomCount: 8 },
+    { name: "The Cinema", desc: "废弃的电影院里，银幕上播放着你从未经历过的记忆。座位上坐着不该存在的东西。", wallColor: 0x5a2a2a, floorColor: 0x3a1a1a, ceilColor: 0x4a1a1a, fogColor: 0x0a0303, ambientIntensity: 0.1, lightColor: 0xff8844, monsterTypes: ['partygoer','smiler','stalker','doll','siren'], roomCount: 7 },
+    { name: "The Hospital", desc: "后室的伤病都被送到这里。病床上的痕迹暗示，没有人在这里康复过。", wallColor: 0x8a8a8a, floorColor: 0x6a6a6a, ceilColor: 0x9a9a9a, fogColor: 0x0a0a0a, ambientIntensity: 0.22, lightColor: 0xeeeeff, monsterTypes: ['skinstealer','hound','stalker','crawler','mimic'], roomCount: 9 },
+    { name: "The Toy Store", desc: "货架上的毛绒玩具都在看着你。当你的视线移开时，它们的位置发生了变化。", wallColor: 0x4a2a4a, floorColor: 0x3a1a3a, ceilColor: 0x5a3a5a, fogColor: 0x0a050a, ambientIntensity: 0.2, lightColor: 0xddaadd, monsterTypes: ['partygoer','skinstealer','doll','mimic'], roomCount: 8 },
+    { name: "The Catacombs", desc: "由无数骨骼堆砌的地下墓穴。墙壁会低语，它们曾是和你一样的探员。", wallColor: 0x5a4a3a, floorColor: 0x4a3a2a, ceilColor: 0x3a2a1a, fogColor: 0x050302, ambientIntensity: 0.08, lightColor: 0xff6633, monsterTypes: ['hound','stalker','smiler','skinstealer','partygoer','priest','abomination'], roomCount: 10 },
     { name: "The Void", desc: "所有后室楼层之间的空间。没有地面，没有天花板，只有漂浮的残骸和永恒的坠落感。", wallColor: 0x000010, floorColor: 0x000008, ceilColor: 0x000015, fogColor: 0x000005, ambientIntensity: 0.05, lightColor: 0x4466ff, monsterTypes: ['stalker','smiler'], roomCount: 6, isChase: true },
     { name: "The Core", desc: "后室的真正核心。编排者只是一个守护者——真正的创造者，一个被称为'建筑师'的存在，在这里等待了亿万年。", wallColor: 0x1a0a2a, floorColor: 0x0a0515, ceilColor: 0x2a1a3a, fogColor: 0x0a0005, ambientIntensity: 0.06, lightColor: 0xff33aa, monsterTypes: ['hound','stalker','smiler','skinstealer','partygoer'], roomCount: 1, isChase: true },
 
@@ -4691,6 +4706,15 @@ const weaponController = {
   weaponModel: null,
   muzzleFlash: null,
   tracerGroup: null,
+  // 手感增强状态
+  adsBlend: 0,          // ADS 平滑过渡 0~1
+  recoilPitch: 0,       // 累积后坐力俯仰（连射上飘）
+  recoilYaw: 0,         // 累积后坐力水平偏移
+  recoilVelPitch: 0,    // 后坐力回弹速度
+  recoilVelYaw: 0,
+  heat: 0,              // 连射热度（扩散）
+  kickPhase: 0,         // 枪身后座动画相位
+
 
   switchWeapon(weaponId) {
     if (!Game.player.weapons.includes(weaponId)) return;
@@ -4724,8 +4748,8 @@ const weaponController = {
     this.currentAmmo--;
     AudioSystem.playGunshot(wpn.type);
 
-    // Spread calculation
-    let spread = wpn.spread;
+    // Spread calculation（含连射热度）
+    let spread = wpn.spread + this.heat;
     if (Game.isADS) spread *= 0.3;
     if (Game.player.isSprinting) spread *= 2;
     if (Game.player.velocity.length() > 0.1) spread *= 1.5;
@@ -4735,13 +4759,32 @@ const weaponController = {
       this._fireRay(wpn, spread);
     }
 
-    // Recoil
+    // 后坐力曲线：连射上飘递增 + 随机水平偏移
+    const isAuto = wpn.auto;
+    if (isAuto) {
+      // 连射累积后坐力（越大越飘）
+      this.recoilPitch += wpn.recoilVertical * 0.006 + this.recoilPitch * 0.06;
+      this.recoilYaw += (Math.random() - 0.5) * wpn.recoilHorizontal * 0.008;
+    } else {
+      // 单发大后坐力（如狙击/霰弹）
+      this.recoilPitch += wpn.recoilVertical * 0.012;
+      this.recoilYaw += (Math.random() - 0.5) * wpn.recoilHorizontal * 0.012;
+    }
+    // 限制后坐力上限，避免无限飘
+    this.recoilPitch = Math.min(this.recoilPitch, wpn.recoilVertical * 0.06);
+    this.recoilYaw = Math.max(-0.05, Math.min(0.05, this.recoilYaw));
+    // 连射热度（扩散递增）
+    this.heat = Math.min(this.heat + (isAuto ? 0.4 : 0.8), 4);
+    // 枪身后座动画相位
+    this.kickPhase = 1.0;
+    // 兼容旧字段
     this.recoilOffsetY += wpn.recoilVertical * 0.005;
     this.recoilOffsetX += (Math.random() - 0.5) * wpn.recoilHorizontal * 0.005;
     this.spreadRecovery = 0;
 
-    // Muzzle flash
+    // 枪口火光 + 弹壳
     this._showMuzzleFlash();
+    this._spawnShell(wpn.type);
 
     // Auto-fire
     if (wpn.auto && Game.mouse.leftDown) {
@@ -4749,6 +4792,40 @@ const weaponController = {
     } else {
       this.isFiring = false;
     }
+  },
+
+  // 弹壳抛射（视觉反馈）
+  _spawnShell(type) {
+    if (type === 'melee' || type === 'katana' || type === 'hammer' || type === 'shield' || type === 'crossbow' || type === 'bow') return;
+    try {
+      const geo = new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xc9a84c, roughness: 0.3, metalness: 0.9, emissive: 0x332200, emissiveIntensity: 0.4 });
+      const shell = new THREE.Mesh(geo, mat);
+      shell.position.copy(Game.camera.position);
+      // 从右侧抛出
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(Game.camera.quaternion);
+      shell.position.addScaledVector(right, 0.4);
+      shell.position.y -= 0.1;
+      Game.scene.add(shell);
+      // 随机初速度
+      const vel = new THREE.Vector3(
+        right.x * (1.5 + Math.random()) + (Math.random() - 0.5) * 0.5,
+        2.5 + Math.random() * 1.5,
+        right.z * (1.5 + Math.random()) + (Math.random() - 0.5) * 0.5
+      );
+      let t = 0;
+      const anim = () => {
+        t += 0.016;
+        vel.y -= 9.8 * 0.016;
+        shell.position.addScaledVector(vel, 0.016);
+        shell.rotation.x += 0.3;
+        shell.rotation.z += 0.2;
+        if (shell.position.y < 0.02) { shell.position.y = 0.02; }
+        if (t > 1.2) { Game.scene.remove(shell); geo.dispose(); mat.dispose(); return; }
+        requestAnimationFrame(anim);
+      };
+      anim();
+    } catch (e) {}
   },
 
   _fireRay(wpn, spread) {
@@ -4808,12 +4885,52 @@ const weaponController = {
       hitMonster.takeDamage(Math.round(dmg), isHeadshot, wpn.type);
       // Blood effect
       if (hitPoint) this._showBloodEffect(hitPoint);
+      // 命中标记 + 伤害数字
+      this._showHitMarker(isHeadshot, Math.round(dmg));
     }
 
     // Tracer
     const start = Game.camera.position.clone();
     const end = hitPoint || start.clone().add(dir.multiplyScalar(wpn.range));
     this._showTracer(start, end);
+  },
+
+  // 命中标记（准星 X + 伤害数字浮动）
+  _showHitMarker(isHeadshot, dmg) {
+    try {
+      // 准星命中标记
+      let hm = document.getElementById('hitMarker');
+      if (!hm) {
+        hm = document.createElement('div');
+        hm.id = 'hitMarker';
+        hm.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:' + (isHeadshot ? '#ff4444' : '#ffffff') + ';font-size:22px;font-weight:bold;text-shadow:0 0 6px #000;pointer-events:none;z-index:20;opacity:0;transition:none;';
+        document.body.appendChild(hm);
+      }
+      hm.textContent = '✕';
+      hm.style.color = isHeadshot ? '#ff4444' : '#ffffff';
+      hm.style.fontSize = isHeadshot ? '30px' : '22px';
+      hm.style.opacity = '1';
+      hm.style.transform = 'translate(-50%,-50%) scale(1.3)';
+      clearTimeout(this._hmTimer);
+      this._hmTimer = setTimeout(() => { hm.style.opacity = '0'; }, 80);
+
+      // 伤害数字浮动
+      if (dmg !== undefined) {
+        const num = document.createElement('div');
+        num.style.cssText = 'position:absolute;top:46%;left:' + (52 + (Math.random() - 0.5) * 10) + '%;color:' + (isHeadshot ? '#ffcc00' : '#ffffff') + ';font-size:' + (isHeadshot ? '26px' : '18px') + ';font-weight:bold;text-shadow:0 0 6px #000;pointer-events:none;z-index:20;';
+        num.textContent = (isHeadshot ? '爆头 ' : '') + dmg;
+        document.body.appendChild(num);
+        let ty = 0;
+        const floatAnim = () => {
+          ty += 2;
+          num.style.transform = 'translateY(-' + ty + 'px)';
+          num.style.opacity = (1 - ty / 40).toString();
+          if (ty < 40) requestAnimationFrame(floatAnim);
+          else num.remove();
+        };
+        floatAnim();
+      }
+    } catch (e) {}
   },
 
   reload() {
@@ -4826,11 +4943,44 @@ const weaponController = {
   },
 
   update(delta) {
-    // Recover recoil
+    // 后坐力回弹（弹簧阻尼）：连射后视角平滑回落
+    this.recoilPitch *= (1 - Math.min(1, delta * 7));
+    this.recoilYaw *= (1 - Math.min(1, delta * 6));
+    PlayerController.pitch -= this.recoilPitch;
+    PlayerController.yaw -= this.recoilYaw;
+    // 连射热度自然冷却
+    this.heat = Math.max(0, this.heat - delta * 6);
+    // 枪身后座动画衰减
+    this.kickPhase = Math.max(0, this.kickPhase - delta * 6);
+
+    // 兼容旧后坐力字段
     this.recoilOffsetY *= 0.85;
     this.recoilOffsetX *= 0.85;
     PlayerController.pitch -= this.recoilOffsetY;
     PlayerController.yaw -= this.recoilOffsetX;
+
+    // ADS 平滑过渡（0~1）
+    const targetAds = Game.isADS ? 1 : 0;
+    this.adsBlend += (targetAds - this.adsBlend) * Math.min(1, delta * 12);
+    // ADS 时 FOV 平滑缩放（狙击镜放大）
+    if (this.currentWeapon && Game.camera) {
+      const baseFov = CONFIG.fov;
+      const zoom = this.currentWeapon.adsZoom || 1;
+      const targetFov = baseFov - (baseFov - baseFov / zoom) * this.adsBlend;
+      if (Math.abs(Game.camera.fov - targetFov) > 0.01) {
+        Game.camera.fov = targetFov;
+        Game.camera.updateProjectionMatrix();
+      }
+      // ADS 时隐藏准星（开镜用镜内视野）
+      const ch = document.getElementById('crosshair');
+      if (ch) ch.style.opacity = (this.adsBlend > 0.6 && zoom >= 1.5) ? '0' : '1';
+      // 狙击镜遮罩：高倍镜显示圆形镜片视野
+      const scope = document.getElementById('scopeOverlay');
+      const reticle = document.getElementById('scopeReticle');
+      const useScope = zoom >= 2.0;
+      if (scope) scope.classList.toggle('show', useScope && this.adsBlend > 0.7);
+      if (reticle) reticle.classList.toggle('show', useScope && this.adsBlend > 0.7);
+    }
 
     // Reload progress
     if (this.isReloading) {
@@ -4850,18 +5000,23 @@ const weaponController = {
     }
     if (!Game.mouse.leftDown) this.isFiring = false;
 
-    // Weapon model sway
+    // Weapon model 平滑定位（hip ↔ ADS）+ 后座回退动画
     if (this.weaponModel) {
       const t = performance.now() * 0.001;
-      const sway = Game.player.velocity.length() > 0.1 ? 0.02 : 0.005;
-      this.weaponModel.position.x = 0.3 + Math.sin(t * 2) * sway;
-      this.weaponModel.position.y = -0.3 + Math.cos(t * 2) * sway;
-      this.weaponModel.position.z = -0.6;
-      if (Game.isADS) {
-        this.weaponModel.position.x *= 0.1;
-        this.weaponModel.position.y *= 0.1;
-        this.weaponModel.position.z = -0.3;
-      }
+      const moving = Game.player.velocity.length() > 0.1;
+      const sway = moving ? 0.02 : 0.005;
+      const swayX = Math.sin(t * 2) * sway;
+      const swayY = Math.cos(t * 2) * sway;
+      // 后座回退：开枪瞬间枪身后移
+      const kick = this.kickPhase * 0.08;
+      // hip 位置
+      const hipX = 0.3, hipY = -0.3, hipZ = -0.6;
+      // ADS 位置（居中贴近视线）
+      const adsX = 0.0, adsY = -0.22, adsZ = -0.42;
+      const b = this.adsBlend;
+      this.weaponModel.position.x = (hipX + (adsX - hipX) * b) + swayX * (1 - b * 0.7);
+      this.weaponModel.position.y = (hipY + (adsY - hipY) * b) + swayY * (1 - b * 0.7);
+      this.weaponModel.position.z = (hipZ + (adsZ - hipZ) * b) + kick;
       if (this.isReloading) {
         this.weaponModel.rotation.z = Math.sin(performance.now() * 0.01) * 0.3;
       } else {
@@ -5783,6 +5938,7 @@ class Monster {
     this.musicTimer = 0;
     this.headHeight = def.headHeight;
     this.headMesh = null;
+    this.size = def.size || 1;
     this.mesh = this._createModel();
     this.mesh.userData.monster = this;
     this.mesh.position.copy(this.position);
@@ -5816,51 +5972,116 @@ class Monster {
     };
 
     if (this.type === 'hound') {
-      // === HOUND: Eyeless four-legged beast ===
+      // === HOUND: Eyeless four-legged beast — multi-joint skeletal build ===
       const mat = _skin(def.color, 0.85, 0.05, 'flesh');
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1, metalness: 0 });
-      // Body: elongated ellipsoid
-      const body = _add(new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 16), mat));
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.55, metalness: 0.05 });
+      const clawMat = new THREE.MeshStandardMaterial({ color: 0x1a1815, roughness: 0.35, metalness: 0.1 });
+      // Main body: elongated ellipsoid
+      const body = _add(new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 18), mat));
       body.position.set(0, 0.55, 0); body.scale.set(1, 0.85, 1.8);
-      // Head: large sphere
-      const head = _add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), mat));
-      head.position.set(0, 0.7, -0.55);
-      this.headMesh = head;
-      // Upper jaw
-      const upperJaw = _add(new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 16), mat));
-      upperJaw.position.set(0, 0.62, -0.85); upperJaw.rotation.x = -Math.PI / 2;
-      // Lower jaw
-      const lowerJaw = _add(new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.35, 16), mat));
-      lowerJaw.position.set(0, 0.48, -0.8); lowerJaw.rotation.x = -Math.PI / 2 + 0.25;
-      // 4 legs, each with thigh + shin
-      const legPositions = [[-0.22, -0.35], [0.22, -0.35], [-0.22, 0.35], [0.22, 0.35]];
-      for (const [lx, lz] of legPositions) {
-        const thigh = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.3, 16), mat));
-        thigh.position.set(lx, 0.32, lz); thigh.rotation.x = lz < 0 ? 0.15 : -0.15;
-        const shin = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.3, 16), mat));
-        shin.position.set(lx, 0.08, lz + (lz < 0 ? -0.06 : 0.06)); shin.rotation.x = lz < 0 ? -0.2 : 0.2;
-      }
-      // Tail: curved cone
-      const tail = _add(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.5, 16), mat));
-      tail.position.set(0, 0.6, 0.6); tail.rotation.x = Math.PI / 2 - 0.5;
-      // Spine spikes (5 cones)
+      // Chest + haunch bulges for organic silhouette
+      const chest = _add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), mat));
+      chest.position.set(0, 0.5, -0.32); chest.scale.set(0.9, 0.8, 0.75);
+      const haunch = _add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), mat));
+      haunch.position.set(0, 0.55, 0.34); haunch.scale.set(0.95, 0.85, 0.7);
+      // Spine: segmented vertebrae along the back
       for (let i = 0; i < 5; i++) {
-        const spike = _add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 16), mat));
-        spike.position.set(0, 0.82 - i * 0.02, -0.2 + i * 0.2);
+        const v = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12 - i * 0.008, 14, 12), mat));
+        v.position.set(0, 0.68 + i * 0.01, -0.32 + i * 0.14);
       }
-      // Eye sockets (dark recessed spheres)
-      const socketL = _add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), darkMat));
-      socketL.position.set(-0.13, 0.78, -0.7);
-      const socketR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), darkMat));
-      socketR.position.set(0.13, 0.78, -0.7);
-      // Glowing red eyes inside sockets
-      _glowEye(0.04, def.eyeColor, -0.13, 0.78, -0.74);
-      _glowEye(0.04, def.eyeColor, 0.13, 0.78, -0.74);
-      // Ears: flat triangles
-      const earL = _add(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 16), mat));
-      earL.position.set(-0.2, 0.92, -0.5); earL.rotation.z = 0.4;
-      const earR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 16), mat));
-      earR.position.set(0.2, 0.92, -0.5); earR.rotation.z = -0.4;
+      // Neck: two tapered segments bridging body → head
+      const neck1 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 14), mat));
+      neck1.position.set(0, 0.62, -0.42); neck1.scale.set(0.8, 0.9, 0.9);
+      const neck2 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 14), mat));
+      neck2.position.set(0, 0.65, -0.5); neck2.scale.set(0.85, 0.9, 0.85);
+      // Head: skull sphere
+      const head = _add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 18), mat));
+      head.position.set(0, 0.72, -0.62); head.scale.set(0.95, 0.85, 1.05);
+      this.headMesh = head;
+      // Snout: tapered muzzle
+      const snout = _add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 14), mat));
+      snout.position.set(0, 0.6, -0.82); snout.scale.set(0.8, 0.62, 1.2);
+      // Upper jaw (open maw)
+      const upperJaw = _add(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 16), mat));
+      upperJaw.position.set(0, 0.6, -0.98); upperJaw.rotation.x = -Math.PI / 2;
+      // Lower jaw (dropped open)
+      const lowerJaw = _add(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.36, 16), mat));
+      lowerJaw.position.set(0, 0.44, -0.9); lowerJaw.rotation.x = -Math.PI / 2 + 0.3;
+      // Teeth: upper fangs point down, lower fangs point up
+      for (const fx of [-0.07, 0, 0.07]) {
+        const uf = _add(new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.13, 8), boneMat));
+        uf.position.set(fx, 0.68, -1.04); uf.rotation.x = Math.PI;
+        const lf = _add(new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.11, 8), boneMat));
+        lf.position.set(fx * 0.8, 0.44, -0.94); lf.rotation.x = 0;
+      }
+      // Nostrils
+      const nostrilL = _add(new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), darkMat));
+      nostrilL.position.set(-0.05, 0.58, -1.0);
+      const nostrilR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 10), darkMat));
+      nostrilR.position.set(0.05, 0.58, -1.0);
+      // Ears: tapered, swept back
+      const earL = _add(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 12), mat));
+      earL.position.set(-0.18, 0.98, -0.6); earL.rotation.z = 0.55; earL.rotation.x = -0.2;
+      const earR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 12), mat));
+      earR.position.set(0.18, 0.98, -0.6); earR.rotation.z = -0.55; earR.rotation.x = -0.2;
+      // Eye sockets + glowing eyes
+      const socketL = _add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), darkMat));
+      socketL.position.set(-0.13, 0.78, -0.74);
+      const socketR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), darkMat));
+      socketR.position.set(0.13, 0.78, -0.74);
+      _glowEye(0.045, def.eyeColor, -0.13, 0.78, -0.78);
+      _glowEye(0.045, def.eyeColor, 0.13, 0.78, -0.78);
+
+      // Ribs: 3 curved hoops hinting under the skin on each flank
+      for (let i = 0; i < 3; i++) {
+        const rz = -0.12 + i * 0.22;
+        const ribL = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 8), mat));
+        ribL.position.set(-0.34, 0.5 + i * 0.03, rz); ribL.rotation.z = Math.PI / 2 + 0.4;
+        const ribR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 8), mat));
+        ribR.position.set(0.34, 0.5 + i * 0.03, rz); ribR.rotation.z = -(Math.PI / 2 + 0.4);
+      }
+
+      // Leg builder: hip/shoulder joint → thigh → knee → shin → ankle → paw → claws
+      const _leg = (lx, lz, front) => {
+        const s = front ? 1 : -1; // front legs lean forward (−z), rear legs lean back (+z)
+        const jointHip = _add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), mat));
+        jointHip.position.set(lx, 0.5, lz);
+        const thigh = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.3, 14), mat));
+        thigh.position.set(lx, 0.38, lz + s * 0.03); thigh.rotation.x = -s * 0.35;
+        const knee = _add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), mat));
+        knee.position.set(lx, 0.27, lz + s * 0.07);
+        const shin = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.3, 12), mat));
+        shin.position.set(lx, 0.16, lz + s * 0.11); shin.rotation.x = s * 0.25;
+        const ankle = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), mat));
+        ankle.position.set(lx, 0.06, lz + s * 0.13);
+        const paw = _add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), mat));
+        paw.position.set(lx, 0.03, lz + s * 0.17); paw.scale.set(0.9, 0.55, 1.3);
+        for (let c = -1; c <= 1; c++) {
+          const claw = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.08, 8), clawMat));
+          claw.position.set(lx + c * 0.035, 0.02, lz + s * 0.24);
+          claw.rotation.x = Math.PI / 2 - s * 0.6;
+        }
+      };
+      _leg(-0.22, -0.38, true);
+      _leg(0.22, -0.38, true);
+      _leg(-0.22, 0.38, false);
+      _leg(0.22, 0.38, false);
+
+      // Tail: segmented whip (4 tapering segments + tip)
+      let tz = 0.62;
+      for (let i = 0; i < 4; i++) {
+        const seg = _add(new THREE.Mesh(new THREE.SphereGeometry(0.07 - i * 0.012, 12, 10), mat));
+        seg.position.set(0, 0.62 - i * 0.06, tz); tz += 0.16;
+      }
+      const tailTip = _add(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.22, 10), mat));
+      tailTip.position.set(0, 0.36, tz); tailTip.rotation.x = Math.PI / 2 - 0.4;
+
+      // Spine spikes (5 cones along the ridge)
+      for (let i = 0; i < 5; i++) {
+        const spike = _add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 12), mat));
+        spike.position.set(0, 0.84 - i * 0.02, -0.22 + i * 0.2); spike.rotation.x = Math.PI;
+      }
 
     } else if (this.type === 'stalker') {
       // === STALKER: Tall thin stone humanoid, Weeping Angel style ===
@@ -6484,11 +6705,11 @@ class Monster {
       hair3.rotation.z = 0.22;
     } else if (this.type === 'mimic') {
       // === MIMIC: Detailed 3D model ===
-      const matR = _skin(0x2a2a3a, 0.6, 0.2, 'flesh');
-      const boneMatR = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatR = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.8, metalness: 0 });
-      const darkMatR = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.9, metalness: 0 });
-      const eyeMatR = new THREE.MeshStandardMaterial({ color: 0x33ddff, emissive: 0x33ddff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x2a2a3a, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x33ddff, emissive: 0x33ddff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0x33ddff, -0.05, 1.57, -0.1);
@@ -6873,11 +7094,11 @@ class Monster {
       hair3R.rotation.z = 0.22;
     } else if (this.type === 'weeper') {
       // === WEEPER: Detailed 3D model ===
-      const matRR = _skin(0x4a4a5a, 0.6, 0.2, 'slime');
-      const boneMatRR = new THREE.MeshStandardMaterial({ color: 0x6a6a7a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRR = new THREE.MeshStandardMaterial({ color: 0x5a5a6a, roughness: 0.8, metalness: 0 });
-      const darkMatRR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.9, metalness: 0 });
-      const eyeMatRR = new THREE.MeshStandardMaterial({ color: 0x4488ff, emissive: 0x4488ff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x4a4a5a, 0.6, 0.2, 'slime');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x6a6a7a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x5a5a6a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x4488ff, emissive: 0x4488ff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0x4488ff, -0.05, 1.57, -0.1);
@@ -7262,11 +7483,11 @@ class Monster {
       hair3RR.rotation.z = 0.22;
     } else if (this.type === 'hollow') {
       // === HOLLOW: Detailed 3D model ===
-      const matRRR = _skin(0x1a1a1a, 0.6, 0.2, 'flesh');
-      const boneMatRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8, metalness: 0 });
-      const darkMatRRR = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRR = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x000000, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x1a1a1a, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x000000, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0x000000, -0.05, 1.57, -0.1);
@@ -7651,11 +7872,11 @@ class Monster {
       hair3RRR.rotation.z = 0.22;
     } else if (this.type === 'glitch') {
       // === GLITCH: Detailed 3D model ===
-      const matRRRR = _skin(0x1a1a2a, 0.6, 0.2, 'crystal');
-      const boneMatRRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRR = new THREE.MeshStandardMaterial({ color: 0x0a0a1a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRR = new THREE.MeshStandardMaterial({ color: 0x00ff44, emissive: 0x00ff44, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x1a1a2a, 0.6, 0.2, 'crystal');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0a1a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x00ff44, emissive: 0x00ff44, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0x00ff44, -0.05, 1.57, -0.1);
@@ -8040,11 +8261,11 @@ class Monster {
       hair3RRRR.rotation.z = 0.22;
     } else if (this.type === 'wraith') {
       // === WRAITH: Detailed 3D model ===
-      const matRRRRR = _skin(0x2a2a3a, 0.6, 0.2, 'flesh');
-      const boneMatRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRR = new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x88ccff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x2a2a3a, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x88ccff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0x88ccff, -0.05, 1.57, -0.1);
@@ -8429,11 +8650,11 @@ class Monster {
       hair3RRRRR.rotation.z = 0.22;
     } else if (this.type === 'brute') {
       // === BRUTE: Detailed 3D model ===
-      const matRRRRRR = _skin(0x3a2a1a, 0.6, 0.2, 'flesh');
-      const boneMatRRRRRR = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a1a0a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRR = new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff6600, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x3a2a1a, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a1a0a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xff6600, emissive: 0xff6600, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0xff6600, -0.05, 1.57, -0.1);
@@ -8818,11 +9039,11 @@ class Monster {
       hair3RRRRRR.rotation.z = 0.22;
     } else if (this.type === 'siren') {
       // === SIREN: Detailed 3D model ===
-      const matRRRRRRR = _skin(0x1a2a3a, 0.6, 0.2, 'slime');
-      const boneMatRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x0a1a2a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x44ddff, emissive: 0x44ddff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x1a2a3a, 0.6, 0.2, 'slime');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a1a2a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x44ddff, emissive: 0x44ddff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0x44ddff, -0.05, 1.57, -0.1);
@@ -9207,11 +9428,11 @@ class Monster {
       hair3RRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'doll') {
       // === DOLL: Detailed 3D model ===
-      const matRRRRRRRR = _skin(0x6a5a4a, 0.6, 0.2, 'flesh');
-      const boneMatRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x7a6a5a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xff44aa, emissive: 0xff44aa, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x6a5a4a, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x7a6a5a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xff44aa, emissive: 0xff44aa, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0xff44aa, -0.05, 1.57, -0.1);
@@ -9596,11 +9817,11 @@ class Monster {
       hair3RRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'shadow') {
       // === SHADOW: Detailed 3D model ===
-      const matRRRRRRRRR = _skin(0x0a0a0a, 0.6, 0.2, 'flesh');
-      const boneMatRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4400ff, emissive: 0x4400ff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x0a0a0a, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x4400ff, emissive: 0x4400ff, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0x4400ff, -0.05, 1.57, -0.1);
@@ -9984,401 +10205,107 @@ class Monster {
       hair3RRRRRRRRR.position.set(0.050, 1.65, 0.000);
       hair3RRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'spider') {
-      // === SPIDER: Detailed 3D model ===
-      const matRRRRRRRRRR = _skin(0x2a1a1a, 0.6, 0.2, 'scale');
-      const boneMatRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a3a3a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a2a2a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a0a0a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
-      this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
-      this.headMesh.position.set(0, 1.55, 0);
-      _glowEye(0.025, 0xff2222, -0.05, 1.57, -0.1);
-      _glowEye(0.025, 0xff2222, 0.05, 1.57, -0.1);
-      const torsoRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 20), mat));
-      torsoRRRRRRRRRR.position.set(0, 1.1, 0); torsoRRRRRRRRRR.scale.set(1, 1.2, 0.8);
-      const chestRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), fleshMat));
-      chestRRRRRRRRRR.position.set(0, 1.15, -0.08); chestRRRRRRRRRR.scale.set(1, 0.8, 0.6);
-      const abdomenRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), mat));
-      abdomenRRRRRRRRRR.position.set(0, 0.8, 0); abdomenRRRRRRRRRR.scale.set(1, 0.9, 0.8);
-      const hipsRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), mat));
-      hipsRRRRRRRRRR.position.set(0, 0.55, 0); hipsRRRRRRRRRR.scale.set(1, 0.7, 0.8);
-      const upperArm1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.25, 16), mat));
-      upperArm1RRRRRRRRRRRRRRRRRRRR.position.set(-0.28, 1.1, 0); upperArm1RRRRRRRRRRRRRRRRRRRR.rotation.z = -0.2;
-      const forearm1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.22, 16), mat));
-      forearm1RRRRRRRRRRRRRRRRRRRR.position.set(-0.4, 0.85, 0); forearm1RRRRRRRRRRRRRRRRRRRR.rotation.z = -0.15;
-      const hand1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), fleshMat));
-      hand1RRRRRRRRRRRRRRRRRRRR.position.set(-0.45, 0.7, 0);
-      const shoulder1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), mat));
-      shoulder1RRRRRRRRRRRRRRRRRRRR.position.set(-0.22, 1.2, 0);
-      const elbow1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), boneMat));
-      elbow1RRRRRRRRRRRRRRRRRRRR.position.set(-0.35, 0.95, 0);
-      const finger1_0RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.06, 16), boneMat));
-      finger1_0RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + -0.012, 0.65, 0); finger1_0RRRRRRRRRRRRRRRRRRRR.rotation.z = -0.3;
-      const nail1_0RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.015, 16), boneMat));
-      nail1_0RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + -0.012, 0.62, 0); nail1_0RRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI;
-      const finger1_1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.06, 16), boneMat));
-      finger1_1RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + 0.000, 0.65, 0); finger1_1RRRRRRRRRRRRRRRRRRRR.rotation.z = -0.3;
-      const nail1_1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.015, 16), boneMat));
-      nail1_1RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + 0.000, 0.62, 0); nail1_1RRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI;
-      const finger1_2RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.06, 16), boneMat));
-      finger1_2RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + 0.012, 0.65, 0); finger1_2RRRRRRRRRRRRRRRRRRRR.rotation.z = -0.3;
-      const nail1_2RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.015, 16), boneMat));
-      nail1_2RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + 0.012, 0.62, 0); nail1_2RRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI;
-      const upperArm1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.25, 16), mat));
-      upperArm1RRRRRRRRRRRRRRRRRRRRR.position.set(0.28, 1.1, 0); upperArm1RRRRRRRRRRRRRRRRRRRRR.rotation.z = 0.2;
-      const forearm1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.22, 16), mat));
-      forearm1RRRRRRRRRRRRRRRRRRRRR.position.set(0.4, 0.85, 0); forearm1RRRRRRRRRRRRRRRRRRRRR.rotation.z = 0.15;
-      const hand1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), fleshMat));
-      hand1RRRRRRRRRRRRRRRRRRRRR.position.set(0.45, 0.7, 0);
-      const shoulder1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), mat));
-      shoulder1RRRRRRRRRRRRRRRRRRRRR.position.set(0.22, 1.2, 0);
-      const elbow1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), boneMat));
-      elbow1RRRRRRRRRRRRRRRRRRRRR.position.set(0.35, 0.95, 0);
-      const finger1_0RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.06, 16), boneMat));
-      finger1_0RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + -0.012, 0.65, 0); finger1_0RRRRRRRRRRRRRRRRRRRRR.rotation.z = 0.3;
-      const nail1_0RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.015, 16), boneMat));
-      nail1_0RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + -0.012, 0.62, 0); nail1_0RRRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI;
-      const finger1_1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.06, 16), boneMat));
-      finger1_1RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + 0.000, 0.65, 0); finger1_1RRRRRRRRRRRRRRRRRRRRR.rotation.z = 0.3;
-      const nail1_1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.015, 16), boneMat));
-      nail1_1RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + 0.000, 0.62, 0); nail1_1RRRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI;
-      const finger1_2RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.06, 16), boneMat));
-      finger1_2RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + 0.012, 0.65, 0); finger1_2RRRRRRRRRRRRRRRRRRRRR.rotation.z = 0.3;
-      const nail1_2RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.015, 16), boneMat));
-      nail1_2RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + 0.012, 0.62, 0); nail1_2RRRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI;
-      const thigh1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.3, 16), mat));
-      thigh1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, 0.35, 0);
-      const shin1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.28, 16), mat));
-      shin1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, 0.08, 0);
-      const foot1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), mat));
-      foot1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, -0.05, 0.05); foot1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.4, 1.5);
-      const knee1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), boneMat));
-      knee1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, 0.2, 0);
-      const toe1_0RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.04, 16), boneMat));
-      toe1_0RRRRRRRRRRRRRRRRRRRR.position.set(-0.1 + -0.015, -0.07, 0.1); toe1_0RRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI / 2;
-      const toe1_1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.04, 16), boneMat));
-      toe1_1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1 + 0.000, -0.07, 0.1); toe1_1RRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI / 2;
-      const toe1_2RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.04, 16), boneMat));
-      toe1_2RRRRRRRRRRRRRRRRRRRR.position.set(-0.1 + 0.015, -0.07, 0.1); toe1_2RRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI / 2;
-      const thigh1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.3, 16), mat));
-      thigh1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, 0.35, 0);
-      const shin1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.28, 16), mat));
-      shin1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, 0.08, 0);
-      const foot1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), mat));
-      foot1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, -0.05, 0.05); foot1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.4, 1.5);
-      const knee1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), boneMat));
-      knee1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, 0.2, 0);
-      const toe1_0RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.04, 16), boneMat));
-      toe1_0RRRRRRRRRRRRRRRRRRRRR.position.set(0.1 + -0.015, -0.07, 0.1); toe1_0RRRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI / 2;
-      const toe1_1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.04, 16), boneMat));
-      toe1_1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1 + 0.000, -0.07, 0.1); toe1_1RRRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI / 2;
-      const toe1_2RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.04, 16), boneMat));
-      toe1_2RRRRRRRRRRRRRRRRRRRRR.position.set(0.1 + 0.015, -0.07, 0.1); toe1_2RRRRRRRRRRRRRRRRRRRRR.rotation.x = Math.PI / 2;
-      const neckRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 16), mat));
-      neckRRRRRRRRRR.position.set(0, 1.38, 0);
-      const spine0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), boneMat));
-      spine0RRRRRRRRRR.position.set(0, 1.20, 0.08);
-      const spine1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), boneMat));
-      spine1RRRRRRRRRR.position.set(0, 1.10, 0.08);
-      const spine2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), boneMat));
-      spine2RRRRRRRRRR.position.set(0, 1.00, 0.08);
-      const spine3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), boneMat));
-      spine3RRRRRRRRRR.position.set(0, 0.90, 0.08);
-      const spine4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), boneMat));
-      spine4RRRRRRRRRR.position.set(0, 0.80, 0.08);
-      const ribL0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribL0RRRRRRRRRR.position.set(-0.12, 1.00, -0.02); ribL0RRRRRRRRRR.rotation.z = 0.4;
-      const ribR0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribR0RRRRRRRRRR.position.set(0.12, 1.00, -0.02); ribR0RRRRRRRRRR.rotation.z = -0.4;
-      const ribL1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribL1RRRRRRRRRR.position.set(-0.12, 1.04, -0.02); ribL1RRRRRRRRRR.rotation.z = 0.4;
-      const ribR1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribR1RRRRRRRRRR.position.set(0.12, 1.04, -0.02); ribR1RRRRRRRRRR.rotation.z = -0.4;
-      const ribL2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribL2RRRRRRRRRR.position.set(-0.12, 1.08, -0.02); ribL2RRRRRRRRRR.rotation.z = 0.4;
-      const ribR2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribR2RRRRRRRRRR.position.set(0.12, 1.08, -0.02); ribR2RRRRRRRRRR.rotation.z = -0.4;
-      const ribL3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribL3RRRRRRRRRR.position.set(-0.12, 1.12, -0.02); ribL3RRRRRRRRRR.rotation.z = 0.4;
-      const ribR3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribR3RRRRRRRRRR.position.set(0.12, 1.12, -0.02); ribR3RRRRRRRRRR.rotation.z = -0.4;
-      const ribL4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribL4RRRRRRRRRR.position.set(-0.12, 1.16, -0.02); ribL4RRRRRRRRRR.rotation.z = 0.4;
-      const ribR4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.15, 16), boneMat));
-      ribR4RRRRRRRRRR.position.set(0.12, 1.16, -0.02); ribR4RRRRRRRRRR.rotation.z = -0.4;
-      const noseRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 16), fleshMat));
-      noseRRRRRRRRRR.position.set(0, 1.52, -0.12); noseRRRRRRRRRR.scale.set(1, 0.7, 0.8);
-      const jawRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), mat));
-      jawRRRRRRRRRR.position.set(0, 1.45, -0.05); jawRRRRRRRRRR.scale.set(1.2, 0.5, 1);
-      const toothU0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 16), boneMat));
-      toothU0RRRRRRRRRR.position.set(-0.050, 1.48, -0.12); toothU0RRRRRRRRRR.rotation.x = Math.PI;
-      const toothU1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 16), boneMat));
-      toothU1RRRRRRRRRR.position.set(-0.030, 1.48, -0.12); toothU1RRRRRRRRRR.rotation.x = Math.PI;
-      const toothU2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 16), boneMat));
-      toothU2RRRRRRRRRR.position.set(-0.010, 1.48, -0.12); toothU2RRRRRRRRRR.rotation.x = Math.PI;
-      const toothU3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 16), boneMat));
-      toothU3RRRRRRRRRR.position.set(0.010, 1.48, -0.12); toothU3RRRRRRRRRR.rotation.x = Math.PI;
-      const toothU4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 16), boneMat));
-      toothU4RRRRRRRRRR.position.set(0.030, 1.48, -0.12); toothU4RRRRRRRRRR.rotation.x = Math.PI;
-      const toothU5RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 16), boneMat));
-      toothU5RRRRRRRRRR.position.set(0.050, 1.48, -0.12); toothU5RRRRRRRRRR.rotation.x = Math.PI;
-      const toothL0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.018, 16), boneMat));
-      toothL0RRRRRRRRRR.position.set(-0.040, 1.42, -0.11);
-      const toothL1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.018, 16), boneMat));
-      toothL1RRRRRRRRRR.position.set(-0.020, 1.42, -0.11);
-      const toothL2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.018, 16), boneMat));
-      toothL2RRRRRRRRRR.position.set(0.000, 1.42, -0.11);
-      const toothL3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.018, 16), boneMat));
-      toothL3RRRRRRRRRR.position.set(0.020, 1.42, -0.11);
-      const toothL4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.018, 16), boneMat));
-      toothL4RRRRRRRRRR.position.set(0.040, 1.42, -0.11);
-      const ear1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), fleshMat));
-      ear1RRRRRRRRRRRRRRRRRRRR.position.set(-0.13, 1.55, 0.02); ear1RRRRRRRRRRRRRRRRRRRR.scale.set(0.7, 1.2, 0.5);
-      const ear1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), fleshMat));
-      ear1RRRRRRRRRRRRRRRRRRRRR.position.set(0.13, 1.55, 0.02); ear1RRRRRRRRRRRRRRRRRRRRR.scale.set(0.7, 1.2, 0.5);
-      const socket1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 16, 16), boneMat));
-      socket1RRRRRRRRRRRRRRRRRRRR.position.set(-0.05, 1.57, -0.1);
-      const socket1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 16, 16), boneMat));
-      socket1RRRRRRRRRRRRRRRRRRRRR.position.set(0.05, 1.57, -0.1);
-      const browRRRRRRRRRR = _add(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 16, 16, Math.PI), boneMat));
-      browRRRRRRRRRR.position.set(0, 1.6, -0.08); browRRRRRRRRRR.rotation.x = -Math.PI / 2;
-      const cheek1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), boneMat));
-      cheek1RRRRRRRRRRRRRRRRRRRR.position.set(-0.08, 1.5, -0.08); cheek1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.6, 1);
-      const cheek1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), boneMat));
-      cheek1RRRRRRRRRRRRRRRRRRRRR.position.set(0.08, 1.5, -0.08); cheek1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.6, 1);
-      const collar1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.1, 16), boneMat));
-      collar1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, 1.25, -0.05); collar1RRRRRRRRRRRRRRRRRRRR.rotation.z = -0.5;
-      const collar1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.1, 16), boneMat));
-      collar1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, 1.25, -0.05); collar1RRRRRRRRRRRRRRRRRRRRR.rotation.z = 0.5;
-      const sternumRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 16), boneMat));
-      sternumRRRRRRRRRR.position.set(0, 1.1, -0.08); sternumRRRRRRRRRR.scale.set(0.5, 1.5, 0.4);
-      const pelvisRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), boneMat));
-      pelvisRRRRRRRRRR.position.set(0, 0.55, 0); pelvisRRRRRRRRRR.scale.set(1.5, 0.5, 1);
-      const scap1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), boneMat));
-      scap1RRRRRRRRRRRRRRRRRRRR.position.set(-0.15, 1.15, 0.08); scap1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.4, 1.2);
-      const scap1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), boneMat));
-      scap1RRRRRRRRRRRRRRRRRRRRR.position.set(0.15, 1.15, 0.08); scap1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.4, 1.2);
-      const proc0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04, 16), boneMat));
-      proc0RRRRRRRRRR.position.set(0, 1.15, 0.1); proc0RRRRRRRRRR.rotation.x = -0.2;
-      const proc1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04, 16), boneMat));
-      proc1RRRRRRRRRR.position.set(0, 1.05, 0.1); proc1RRRRRRRRRR.rotation.x = -0.2;
-      const proc2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04, 16), boneMat));
-      proc2RRRRRRRRRR.position.set(0, 0.95, 0.1); proc2RRRRRRRRRR.rotation.x = -0.2;
-      const proc3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04, 16), boneMat));
-      proc3RRRRRRRRRR.position.set(0, 0.85, 0.1); proc3RRRRRRRRRR.rotation.x = -0.2;
-      const proc4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.04, 16), boneMat));
-      proc4RRRRRRRRRR.position.set(0, 0.75, 0.1); proc4RRRRRRRRRR.rotation.x = -0.2;
-      const disc0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.01, 16), fleshMat));
-      disc0RRRRRRRRRR.position.set(0, 1.15, 0.08); disc0RRRRRRRRRR.rotation.x = Math.PI / 2;
-      const disc1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.01, 16), fleshMat));
-      disc1RRRRRRRRRR.position.set(0, 1.05, 0.08); disc1RRRRRRRRRR.rotation.x = Math.PI / 2;
-      const disc2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.01, 16), fleshMat));
-      disc2RRRRRRRRRR.position.set(0, 0.95, 0.08); disc2RRRRRRRRRR.rotation.x = Math.PI / 2;
-      const disc3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.01, 16), fleshMat));
-      disc3RRRRRRRRRR.position.set(0, 0.85, 0.08); disc3RRRRRRRRRR.rotation.x = Math.PI / 2;
-      const pec1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), fleshMat));
-      pec1RRRRRRRRRRRRRRRRRRRR.position.set(-0.08, 1.15, -0.08); pec1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.7, 0.5);
-      const delt1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      delt1RRRRRRRRRRRRRRRRRRRR.position.set(-0.22, 1.2, 0); delt1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.8, 0.8);
-      const bicep1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), fleshMat));
-      bicep1RRRRRRRRRRRRRRRRRRRR.position.set(-0.28, 1.05, 0); bicep1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.3, 0.8);
-      const quad1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 16), fleshMat));
-      quad1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, 0.35, 0); quad1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.5, 0.8);
-      const calf1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), fleshMat));
-      calf1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, 0.1, 0); calf1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.3, 0.8);
-      const pec1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), fleshMat));
-      pec1RRRRRRRRRRRRRRRRRRRRR.position.set(0.08, 1.15, -0.08); pec1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.7, 0.5);
-      const delt1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      delt1RRRRRRRRRRRRRRRRRRRRR.position.set(0.22, 1.2, 0); delt1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.8, 0.8);
-      const bicep1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), fleshMat));
-      bicep1RRRRRRRRRRRRRRRRRRRRR.position.set(0.28, 1.05, 0); bicep1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.3, 0.8);
-      const quad1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 16), fleshMat));
-      quad1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, 0.35, 0); quad1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.5, 0.8);
-      const calf1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), fleshMat));
-      calf1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, 0.1, 0); calf1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.3, 0.8);
-      const wound0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 16), darkMat));
-      wound0RRRRRRRRRR.position.set(-0.1, 0.90, -0.1); wound0RRRRRRRRRR.scale.set(0.8, 0.6, 0.8);
-      const wound1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 16), darkMat));
-      wound1RRRRRRRRRR.position.set(0.0, 1.00, -0.1); wound1RRRRRRRRRR.scale.set(0.8, 0.6, 0.8);
-      const wound2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 16), darkMat));
-      wound2RRRRRRRRRR.position.set(0.1, 0.90, -0.1); wound2RRRRRRRRRR.scale.set(0.8, 0.6, 0.8);
-      const scar0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.06, 16), fleshMat));
-      scar0RRRRRRRRRR.position.set(-0.08, 0.80, -0.05); scar0RRRRRRRRRR.rotation.z = -0.30;
-      const scar1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.06, 16), fleshMat));
-      scar1RRRRRRRRRR.position.set(-0.02, 0.95, -0.05); scar1RRRRRRRRRR.rotation.z = -0.10;
-      const scar2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.06, 16), fleshMat));
-      scar2RRRRRRRRRR.position.set(0.04, 0.80, -0.05); scar2RRRRRRRRRR.rotation.z = 0.10;
-      const scar3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.06, 16), fleshMat));
-      scar3RRRRRRRRRR.position.set(0.10, 0.95, -0.05); scar3RRRRRRRRRR.rotation.z = 0.30;
-      const vein0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.1, 16), fleshMat));
-      vein0RRRRRRRRRR.position.set(0.150, 0.80, -0.050);
-      vein0RRRRRRRRRR.rotation.z = 0.000;
-      const vein1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.1, 16), fleshMat));
-      vein1RRRRRRRRRR.position.set(0.075, 0.99, 0.037);
-      vein1RRRRRRRRRR.rotation.z = 1.047;
-      const vein2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.1, 16), fleshMat));
-      vein2RRRRRRRRRR.position.set(-0.075, 0.90, 0.037);
-      vein2RRRRRRRRRR.rotation.z = 2.094;
-      const vein3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.1, 16), fleshMat));
-      vein3RRRRRRRRRR.position.set(-0.150, 0.66, -0.050);
-      vein3RRRRRRRRRR.rotation.z = 3.142;
-      const vein4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.1, 16), fleshMat));
-      vein4RRRRRRRRRR.position.set(-0.075, 0.62, -0.137);
-      vein4RRRRRRRRRR.rotation.z = 4.189;
-      const vein5RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.1, 16), fleshMat));
-      vein5RRRRRRRRRR.position.set(0.075, 0.84, -0.137);
-      vein5RRRRRRRRRR.rotation.z = 5.236;
-      const lump0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), mat));
-      lump0RRRRRRRRRR.position.set(-0.10, 0.60, 0.05);
-      const lump1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), mat));
-      lump1RRRRRRRRRR.position.set(-0.02, 0.75, 0.05);
-      const lump2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), mat));
-      lump2RRRRRRRRRR.position.set(0.06, 0.60, 0.05);
-      const lump3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), mat));
-      lump3RRRRRRRRRR.position.set(0.14, 0.75, 0.05);
-      const bone0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 16), boneMat));
-      bone0RRRRRRRRRR.position.set(0.200, 0.90, 0.000);
-      const bone1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 16), boneMat));
-      bone1RRRRRRRRRR.position.set(0.000, 0.99, 0.150);
-      const bone2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 16), boneMat));
-      bone2RRRRRRRRRR.position.set(-0.200, 0.81, 0.000);
-      const bone3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 16), boneMat));
-      bone3RRRRRRRRRR.position.set(-0.000, 0.90, -0.150);
-      const auraLightRRRRRRRRRR = new THREE.PointLight(0xff2222, 0.3, 2);
-      auraLightRRRRRRRRRR.position.set(0, 1.0, 0); group.add(auraLightRRRRRRRRRR);
-      const part0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), darkMat));
-      part0RRRRRRRRRR.position.set(0.400, 0.50, 0.000);
-      const part1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), darkMat));
-      part1RRRRRRRRRR.position.set(0.124, 0.80, 0.380);
-      const part2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), darkMat));
-      part2RRRRRRRRRR.position.set(-0.324, 0.42, 0.235);
-      const part3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), darkMat));
-      part3RRRRRRRRRR.position.set(-0.324, 0.22, -0.235);
-      const part4RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), darkMat));
-      part4RRRRRRRRRR.position.set(0.124, 0.65, -0.380);
-      const groundShadowRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 0, transparent: true, opacity: 0.3 })));
-      groundShadowRRRRRRRRRR.position.set(0, -0.08, 0); groundShadowRRRRRRRRRR.scale.set(1, 0.05, 1);
-      // SPIDER specific details
-      const spidDetail1 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 16), mat));
-      spidDetail1.position.set(0, 1.0, -0.15); spidDetail1.scale.set(1.2, 0.8, 0.6);
-      const spidDetail2 = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.01, 0.12, 16), boneMat));
-      spidDetail2.position.set(0, 0.9, 0.12);
-      const spidDetail3 = _add(new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.06, 16), boneMat));
-      spidDetail3.position.set(0, 1.65, 0.05); spidDetail3.rotation.x = -0.3;
-      const spidDetail4 = _add(new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.01, 16, 16), boneMat));
-      spidDetail4.position.set(0, 0.6, 0.08); spidDetail4.rotation.x = Math.PI / 2;
-      const spidPart0 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.020, 16, 16), mat));
-      spidPart0.position.set(-0.150, 0.500, -0.100);
-      const spidPart1 = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.020, 0.040, 16), boneMat));
-      spidPart1.position.set(-0.080, 0.750, 0.000);
-      const spidPart2 = _add(new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.100, 16), boneMat));
-      spidPart2.position.set(-0.010, 1.000, -0.100);
-      const spidPart3 = _add(new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.044, 0.044), darkMat));
-      spidPart3.position.set(0.060, 0.500, 0.000);
-      const spidPart4 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), mat));
-      spidPart4.position.set(0.130, 0.750, -0.100);
-      const spidPart5 = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.014, 0.040, 16), boneMat));
-      spidPart5.position.set(-0.150, 1.000, 0.000);
-      const spidPart6 = _add(new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.100, 16), boneMat));
-      spidPart6.position.set(-0.080, 0.500, -0.100);
-      const spidPart7 = _add(new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.036, 0.036), darkMat));
-      spidPart7.position.set(-0.010, 0.750, 0.000);
-      const spidPart8 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 16), mat));
-      spidPart8.position.set(0.060, 1.000, -0.100);
-      const spidPart9 = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.036, 0.040, 16), boneMat));
-      spidPart9.position.set(0.130, 0.500, 0.000);
-      const spidPart10 = _add(new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.100, 16), boneMat));
-      spidPart10.position.set(-0.150, 0.750, -0.100);
-      const spidPart11 = _add(new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.028, 0.028), darkMat));
-      spidPart11.position.set(-0.080, 1.000, 0.000);
-      const spidPart12 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 16), mat));
-      spidPart12.position.set(-0.010, 0.500, -0.100);
-      const spidPart13 = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.031, 0.040, 16), boneMat));
-      spidPart13.position.set(0.060, 0.750, 0.000);
-      const spidPart14 = _add(new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.100, 16), boneMat));
-      spidPart14.position.set(0.130, 1.000, -0.100);
-      _glowEye(0.015, 0xff2222, 0, 1.62, -0.12);
-      const tail0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.040, 16, 16), mat));
-      tail0RRRRRRRRRR.position.set(0, 0.50, 0.15);
-      const tail1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.030, 16, 16), mat));
-      tail1RRRRRRRRRR.position.set(0, 0.47, 0.21);
-      const tail2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.020, 16, 16), mat));
-      tail2RRRRRRRRRR.position.set(0, 0.44, 0.27);
-      const inter0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.08, 16), fleshMat));
-      inter0RRRRRRRRRR.position.set(-0.05, 1.02, -0.02); inter0RRRRRRRRRR.rotation.z = 0.4;
-      const inter1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.08, 16), fleshMat));
-      inter1RRRRRRRRRR.position.set(-0.05, 1.06, -0.02); inter1RRRRRRRRRR.rotation.z = 0.4;
-      const inter2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.08, 16), fleshMat));
-      inter2RRRRRRRRRR.position.set(-0.05, 1.10, -0.02); inter2RRRRRRRRRR.rotation.z = 0.4;
-      const inter3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.08, 16), fleshMat));
-      inter3RRRRRRRRRR.position.set(-0.05, 1.14, -0.02); inter3RRRRRRRRRR.rotation.z = 0.4;
-      const glute1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      glute1RRRRRRRRRRRRRRRRRRRR.position.set(-0.08, 0.5, 0.05);
-      const glute1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      glute1RRRRRRRRRRRRRRRRRRRRR.position.set(0.08, 0.5, 0.05);
-      const trap1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      trap1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1, 1.2, 0.05); trap1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.7, 0.8);
-      const trap1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      trap1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1, 1.2, 0.05); trap1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 0.7, 0.8);
-      const lat1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      lat1RRRRRRRRRRRRRRRRRRRR.position.set(-0.12, 0.95, 0.08); lat1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.3, 0.4);
-      const lat1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), fleshMat));
-      lat1RRRRRRRRRRRRRRRRRRRRR.position.set(0.12, 0.95, 0.08); lat1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.3, 0.4);
-      const forearm1MRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), fleshMat));
-      forearm1MRRRRRRRRRRRRRRRRRRRR.position.set(-0.4, 0.85, 0); forearm1MRRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.2, 0.8);
-      const forearm1MRRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), fleshMat));
-      forearm1MRRRRRRRRRRRRRRRRRRRRR.position.set(0.4, 0.85, 0); forearm1MRRRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.2, 0.8);
-      const tricep1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), fleshMat));
-      tricep1RRRRRRRRRRRRRRRRRRRR.position.set(-0.25, 1.0, 0.02); tricep1RRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.2, 0.8);
-      const tricep1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), fleshMat));
-      tricep1RRRRRRRRRRRRRRRRRRRRR.position.set(0.25, 1.0, 0.02); tricep1RRRRRRRRRRRRRRRRRRRRR.scale.set(1, 1.2, 0.8);
-      const wrist1_0RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), boneMat));
-      wrist1_0RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + -0.008, 0.68, -0.008);
-      const wrist1_1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), boneMat));
-      wrist1_1RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + 0.000, 0.68, 0.000);
-      const wrist1_2RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), boneMat));
-      wrist1_2RRRRRRRRRRRRRRRRRRRR.position.set(-0.45 + 0.008, 0.68, 0.008);
-      const wrist1_0RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), boneMat));
-      wrist1_0RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + -0.008, 0.68, -0.008);
-      const wrist1_1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), boneMat));
-      wrist1_1RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + 0.000, 0.68, 0.000);
-      const wrist1_2RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 16), boneMat));
-      wrist1_2RRRRRRRRRRRRRRRRRRRRR.position.set(0.45 + 0.008, 0.68, 0.008);
-      const ankle1_0RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.01, 16, 16), boneMat));
-      ankle1_0RRRRRRRRRRRRRRRRRRRR.position.set(-0.1 + -0.008, 0.0, -0.008);
-      const ankle1_1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.01, 16, 16), boneMat));
-      ankle1_1RRRRRRRRRRRRRRRRRRRR.position.set(-0.1 + 0.000, 0.0, 0.000);
-      const ankle1_2RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.01, 16, 16), boneMat));
-      ankle1_2RRRRRRRRRRRRRRRRRRRR.position.set(-0.1 + 0.008, 0.0, 0.008);
-      const ankle1_0RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.01, 16, 16), boneMat));
-      ankle1_0RRRRRRRRRRRRRRRRRRRRR.position.set(0.1 + -0.008, 0.0, -0.008);
-      const ankle1_1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.01, 16, 16), boneMat));
-      ankle1_1RRRRRRRRRRRRRRRRRRRRR.position.set(0.1 + 0.000, 0.0, 0.000);
-      const ankle1_2RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.01, 16, 16), boneMat));
-      ankle1_2RRRRRRRRRRRRRRRRRRRRR.position.set(0.1 + 0.008, 0.0, 0.008);
-      const nostril1RRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.004, 16, 16), darkMat));
-      nostril1RRRRRRRRRRRRRRRRRRRR.position.set(-0.006, 1.51, -0.13);
-      const nostril1RRRRRRRRRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.004, 16, 16), darkMat));
-      nostril1RRRRRRRRRRRRRRRRRRRRR.position.set(0.006, 1.51, -0.13);
-      const hair0RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.05, 16), darkMat));
-      hair0RRRRRRRRRR.position.set(-0.040, 1.65, -0.050);
-      hair0RRRRRRRRRR.rotation.z = -0.22;
-      const hair1RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.05, 16), darkMat));
-      hair1RRRRRRRRRR.position.set(-0.010, 1.65, 0.000);
-      hair1RRRRRRRRRR.rotation.z = -0.07;
-      const hair2RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.05, 16), darkMat));
-      hair2RRRRRRRRRR.position.set(0.020, 1.65, -0.050);
-      hair2RRRRRRRRRR.rotation.z = 0.07;
-      const hair3RRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.05, 16), darkMat));
-      hair3RRRRRRRRRR.position.set(0.050, 1.65, 0.000);
-      hair3RRRRRRRRRR.rotation.z = 0.22;
+      // === SPIDER: Eight-legged arachnid — multi-joint legs, carapace, fangs, eye cluster ===
+      const mat = _skin(def.color, 0.6, 0.2, 'scale');
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9, metalness: 0 });
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.5, metalness: 0.15 });
+      const clawMat = new THREE.MeshStandardMaterial({ color: 0x1a1815, roughness: 0.35, metalness: 0.1 });
+
+      // Helper: cylinder oriented between two 3D points (organic limb segments)
+      const _limb = (from, to, r1, r2, material) => {
+        const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
+        const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 0.001;
+        const mesh = _add(new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 10), material));
+        mesh.position.set((from[0]+to[0])/2, (from[1]+to[1])/2, (from[2]+to[2])/2);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx/len, dy/len, dz/len));
+        return mesh;
+      };
+      const _joint = (p, r, material) => {
+        const s = _add(new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), material));
+        s.position.set(p[0], p[1], p[2]);
+        return s;
+      };
+
+      // Cephalothorax (fused head + thorax), front at −z
+      const cephalo = _add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 18), mat));
+      cephalo.position.set(0, 0.5, -0.12); cephalo.scale.set(1.1, 0.85, 1.2);
+      this.headMesh = cephalo;
+      // Dorsal carapace plate
+      const carapace = _add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), mat));
+      carapace.position.set(0, 0.62, -0.1); carapace.scale.set(1.0, 0.6, 1.05);
+      // Abdomen (larger, rear at +z)
+      const abdomen = _add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), mat));
+      abdomen.position.set(0, 0.56, 0.42); abdomen.scale.set(0.9, 0.95, 1.15);
+      // Dorsal ridges / markings on abdomen
+      for (let i = 0; i < 4; i++) {
+        const ridge = _add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), darkMat));
+        ridge.position.set(0, 0.8 + i * 0.03, -0.02 + i * 0.2);
+        ridge.scale.set(0.7, 0.35, 0.5);
+      }
+      // Spinnerets (rear)
+      for (const s of [-1, 1]) {
+        const spinneret = _add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 10), darkMat));
+        spinneret.position.set(s * 0.05, 0.48, 0.9); spinneret.rotation.x = Math.PI / 2;
+      }
+      // Chelicerae (fangs) at the front of the cephalothorax
+      for (const side of [-1, 1]) {
+        const chel = _add(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 10), boneMat));
+        chel.position.set(side * 0.07, 0.42, -0.38); chel.rotation.x = Math.PI / 2 + 0.5;
+        const fangTip = _add(new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.08, 8), clawMat));
+        fangTip.position.set(side * 0.07, 0.36, -0.48); fangTip.rotation.x = Math.PI / 2 + 0.5;
+      }
+      // Pedipalps (short front appendages)
+      for (const side of [-1, 1]) {
+        _joint([side * 0.2, 0.46, -0.28], 0.035, mat);
+        _limb([side * 0.2, 0.46, -0.28], [side * 0.36, 0.3, -0.42], 0.03, 0.02, mat);
+      }
+      // Eyes: cluster of small glowing orbs on the front carapace
+      const eyeClusters = [[-0.1, 0.68, -0.34], [0.1, 0.68, -0.34], [-0.17, 0.6, -0.36], [0.17, 0.6, -0.36]];
+      for (const e of eyeClusters) {
+        _glowEye(0.028, def.eyeColor, e[0], e[1], e[2]);
+      }
+      // 8 legs (4 per side): coxa → femur → patella → tibia → tarsus, with joint spheres
+      const _leg = (side, zOff, front) => {
+        const s = side;
+        const f = front ? -1 : 1;
+        const coxa    = [s * 0.26, 0.5,  zOff];
+        const femur   = [s * 0.55, 0.72, zOff + f * 0.04];
+        const patella = [s * 0.72, 0.8,  zOff + f * 0.08];
+        const tibia   = [s * 0.88, 0.38, zOff + f * 0.12];
+        const tarsus  = [s * 0.85, 0.03, zOff + f * 0.15];
+        _joint(coxa, 0.05, mat);
+        _limb(coxa, femur, 0.045, 0.032, mat);
+        _joint(patella, 0.045, mat);
+        _limb(femur, patella, 0.035, 0.028, mat);
+        _limb(patella, tibia, 0.028, 0.02, mat);
+        _limb(tibia, tarsus, 0.02, 0.012, mat);
+        _joint(tarsus, 0.03, mat);
+        const claw = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 8), clawMat));
+        claw.position.set(s * 0.85, 0.015, zOff + f * 0.2); claw.rotation.x = -Math.PI / 2;
+      };
+      _leg(-1, -0.28, true);
+      _leg(-1, -0.05, true);
+      _leg(-1, 0.2, false);
+      _leg(-1, 0.4, false);
+      _leg(1, -0.28, true);
+      _leg(1, -0.05, true);
+      _leg(1, 0.2, false);
+      _leg(1, 0.4, false);
+      // Abdomen hairs (fine spines)
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const hair = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.14, 6), darkMat));
+        hair.position.set(Math.cos(a) * 0.34, 0.6 + (i % 3) * 0.12, 0.4 + Math.sin(a) * 0.5);
+        hair.rotation.z = Math.cos(a) * 0.6; hair.rotation.x = Math.sin(a) * 0.6;
+      }
     } else if (this.type === 'titan') {
+
       // === TITAN: Detailed 3D model ===
-      const matRRRRRRRRRRR = _skin(0x3a3a2a, 0.6, 0.2, 'scale');
-      const boneMatRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x5a5a4a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a1a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xffaa00, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x3a3a2a, 0.6, 0.2, 'scale');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x5a5a4a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a2a1a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xffaa00, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0xffaa00, -0.05, 1.57, -0.1);
@@ -10761,13 +10688,31 @@ class Monster {
       const hair3RRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.05, 16), darkMat));
       hair3RRRRRRRRRRR.position.set(0.050, 1.65, 0.000);
       hair3RRRRRRRRRRR.rotation.z = 0.22;
+      // TITAN 专属：巨型弯角 + 肩甲 + 发光核心
+      const hornL = _add(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.4, 12), boneMat));
+      hornL.position.set(-0.12, 1.82, -0.04); hornL.rotation.z = 0.5; hornL.rotation.x = -0.2;
+      const hornR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.4, 12), boneMat));
+      hornR.position.set(0.12, 1.82, -0.04); hornR.rotation.z = -0.5; hornR.rotation.x = -0.2;
+      const pauldronL = _add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 14), boneMat));
+      pauldronL.position.set(-0.26, 1.3, 0); pauldronL.scale.set(1.1, 0.9, 1.0);
+      const pauldronR = _add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 14), boneMat));
+      pauldronR.position.set(0.26, 1.3, 0); pauldronR.scale.set(1.1, 0.9, 1.0);
+      const spikeL = _add(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.22, 10), boneMat));
+      spikeL.position.set(-0.34, 1.5, 0); spikeL.rotation.z = -0.6;
+      const spikeR = _add(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.22, 10), boneMat));
+      spikeR.position.set(0.34, 1.5, 0); spikeR.rotation.z = 0.6;
+      const coreMat = new THREE.MeshStandardMaterial({ color: 0xff8800, emissive: 0xff8800, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0 });
+      const chestCore = _add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 14), coreMat));
+      chestCore.position.set(0, 1.12, -0.16); chestCore.scale.set(0.9, 1.1, 0.5);
+      const coreLight = new THREE.PointLight(0xff8800, 1.2, 5);
+      coreLight.position.set(0, 1.12, -0.2); group.add(coreLight);
     } else if (this.type === 'swarm') {
       // === SWARM: Detailed 3D model ===
-      const matRRRRRRRRRRRR = _skin(0x2a2a1a, 0.6, 0.2, 'scale');
-      const boneMatRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a0a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xaaff00, emissive: 0xaaff00, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x2a2a1a, 0.6, 0.2, 'scale');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a0a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xaaff00, emissive: 0xaaff00, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0xaaff00, -0.05, 1.57, -0.1);
@@ -11152,11 +11097,11 @@ class Monster {
       hair3RRRRRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'priest') {
       // === PRIEST: Detailed 3D model ===
-      const matRRRRRRRRRRRRR = _skin(0x1a1a2a, 0.6, 0.2, 'flesh');
-      const boneMatRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xc0a030, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x0a0a1a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xffeebb, emissive: 0xffeebb, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x1a1a2a, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0xc0a030, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0a0a1a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffeebb, emissive: 0xffeebb, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0xffeebb, -0.05, 1.57, -0.1);
@@ -11541,11 +11486,11 @@ class Monster {
       hair3RRRRRRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'abomination') {
       // === ABOMINATION: Detailed 3D model ===
-      const matRRRRRRRRRRRRRR = _skin(0x4a2020, 0.6, 0.2, 'flesh');
-      const boneMatRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.5, metalness: 0.15 });
-      const fleshMatRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 0.8, metalness: 0 });
-      const darkMatRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.9, metalness: 0 });
-      const eyeMatRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xff3300, emissive: 0xff3300, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
+      const mat = _skin(0x4a2020, 0.6, 0.2, 'flesh');
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.5, metalness: 0.15 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 0.8, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.9, metalness: 0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xff3300, emissive: 0xff3300, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0 });
       this.headMesh = _add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), mat));
       this.headMesh.position.set(0, 1.55, 0);
       _glowEye(0.025, 0xff3300, -0.05, 1.57, -0.1);
@@ -11928,6 +11873,28 @@ class Monster {
       const hair3RRRRRRRRRRRRRR = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.05, 16), darkMat));
       hair3RRRRRRRRRRRRRR.position.set(0.050, 1.65, 0.000);
       hair3RRRRRRRRRRRRRR.rotation.z = 0.22;
+      // ABOMINATION 专属：畸变副嘴 + 外露脊椎 + 触须
+      const mawMat = new THREE.MeshStandardMaterial({ color: 0x1a0505, roughness: 0.9, metalness: 0 });
+      const bellyMaw = _add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 14), mawMat));
+      bellyMaw.position.set(0, 0.78, -0.12); bellyMaw.scale.set(1.3, 0.6, 0.7);
+      for (let i = -2; i <= 2; i++) {
+        const mtooth = _add(new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 8), boneMat));
+        mtooth.position.set(i * 0.035, 0.8, -0.16); mtooth.rotation.x = Math.PI;
+      }
+      const spineExpose = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.5, 10), boneMat));
+      spineExpose.position.set(0, 1.1, 0.12);
+      for (let i = 0; i < 4; i++) {
+        const vert = _add(new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), boneMat));
+        vert.position.set(0, 1.18 - i * 0.06, 0.12);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const tent = _add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.006, 0.3, 8), fleshMat));
+        tent.position.set(Math.cos(a) * 0.16, 0.6, Math.sin(a) * 0.2 + 0.1);
+        tent.rotation.z = Math.cos(a) * 0.7; tent.rotation.x = -Math.sin(a) * 0.7;
+      }
+      const spineLight = new THREE.PointLight(0xff0044, 0.6, 3);
+      spineLight.position.set(0, 1.1, 0.15); group.add(spineLight);
     }
     return group;
   }
@@ -11943,7 +11910,7 @@ class Monster {
         const k = Math.min(1, this.deathTimer / 0.5);
         this.mesh.rotation.z = k * 1.5708;
         this.mesh.position.y = this.position.y * (1 - k * 0.4);
-        this.mesh.scale.set(1, 1, 1);
+        this.mesh.scale.setScalar(this.size || 1);
       }
       return;
     }
@@ -11976,9 +11943,10 @@ class Monster {
       if (this.state !== 'dead') {
         this._animT = (this._animT || Math.random() * 10) + delta;
         const t = this._animT;
-        // 呼吸：躯干轻微缩放
+        // 呼吸：躯干轻微缩放（乘以体型 size，保持怪物体型差异）
+        const s = this.size || 1;
         const breathe = 1 + Math.sin(t * 2.2) * 0.025;
-        this.mesh.scale.set(breathe, 1 + Math.sin(t * 2.2) * 0.04, breathe);
+        this.mesh.scale.set(breathe * s, (1 + Math.sin(t * 2.2) * 0.04) * s, breathe * s);
         // 移动时的身体俯仰/侧倾摆动
         const moving = (this.state === 'chase' || this.state === 'attack');
         if (moving) {
