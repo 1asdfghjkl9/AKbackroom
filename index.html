@@ -419,6 +419,7 @@ const Game = {
   sensitivity: 0.002,
   extractActive: false, extractTimer: 0, extractPosition: null,
   killCount: 0, lootValue: 0,
+  combo: 0, comboTimer: 0, comboMax: 0,
   mapData: null, chaseTimer: 0
 };
 </script>
@@ -827,6 +828,60 @@ const TextureFactory = {
     for(let i=0;i<12;i++){ctx.beginPath();ctx.moveTo(Math.random()*size,Math.random()*size);ctx.lineTo(Math.random()*size,Math.random()*size);ctx.stroke();}
     return this._toTexture();
   },
+  // === 怪物有机 PBR 皮肤纹理系统（法线 + 粗糙度 + 自发光细节）===
+  monsterSkinTexture(baseColor, style) {
+    const size = 512;
+    const c = this._getCanvas(size); const ctx = this._ctx;
+    const hex = '#' + (baseColor || 0x1a1a1a).toString(16).padStart(6, '0');
+    const r0 = parseInt(hex.substr(1,2),16), g0 = parseInt(hex.substr(3,2),16), b0 = parseInt(hex.substr(5,2),16);
+    ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
+    // 有机色斑（血肉/皮肤不均质感）
+    for (let i = 0; i < 160; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 8+Math.random()*48;
+      const v = (Math.random()-0.5)*70;
+      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},${0.12+Math.random()*0.4})`;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
+    }
+    // 静脉/血管
+    ctx.strokeStyle = 'rgba(70,25,35,0.32)';
+    for (let i = 0; i < 26; i++) {
+      ctx.lineWidth = 1+Math.random()*2.2;
+      ctx.beginPath(); let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
+      for (let j = 0; j < 6; j++) { x += (Math.random()-0.5)*130; y += (Math.random()-0.5)*130; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    if (style === 'scale') {
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 2;
+      for (let row = 0; row < 12; row++) for (let col = 0; col < 13; col++) {
+        const sx = col*44 + (row%2)*22, sy = row*42;
+        ctx.beginPath(); ctx.arc(sx, sy, 19, 0, Math.PI*2); ctx.stroke();
+      }
+    } else if (style === 'slime') {
+      for (let i = 0; i < 24; i++) { ctx.fillStyle = 'rgba(0,255,150,0.07)'; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, 20+Math.random()*42, 0, Math.PI*2); ctx.fill(); }
+    } else if (style === 'crystal') {
+      for (let i = 0; i < 40; i++) { ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.random()*size, Math.random()*size); ctx.lineTo(Math.random()*size, Math.random()*size); ctx.stroke(); }
+    }
+    // 毛孔/细小颗粒
+    for (let i = 0; i < 320; i++) { ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(Math.random()*size, Math.random()*size, 2, 2); }
+    // 高光颗粒
+    for (let i = 0; i < 120; i++) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(Math.random()*size, Math.random()*size, 1, 1); }
+    const normalTex = this._generateNormalMap(ctx, size);
+    const roughTex = this._generateRoughnessMap(ctx, size, 0.78);
+    const tex = this._toTexture();
+    tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    return tex;
+  },
+  monsterEmissiveTexture(baseColor, glowColor) {
+    const size = 256;
+    const c = this._getCanvas(size); const ctx = this._ctx;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, size, size);
+    const g = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+    g.addColorStop(0, '#' + (glowColor || 0xff4400).toString(16).padStart(6, '0'));
+    g.addColorStop(0.4, '#' + (baseColor || 0x330000).toString(16).padStart(6, '0'));
+    g.addColorStop(1, '#000');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+    return this._toTexture();
+  },
   // === v7.0 NEW TEXTURES (14) ===
   organicTexture() {
     const size=512; const c=this._getCanvas(size); const ctx=this._ctx;
@@ -1001,6 +1056,63 @@ const TextureFactory = {
     const roughTex = this._generateRoughnessMap(ctx, size, 0.85);
     const tex = this._toTexture(); tex.repeat.set(2, 2);
     normalTex.repeat.set(2, 2); roughTex.repeat.set(2, 2);
+    tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    return tex;
+  },
+  // === 武器 PBR 材质贴图系统 ===
+  weaponMetalTexture(baseColor) {
+    const size = 256;
+    const c = this._getCanvas(size); const ctx = this._ctx;
+    const hex = '#' + (baseColor || 0x2a2a2a).toString(16).padStart(6, '0');
+    ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 2) {
+      const v = (Math.random() - 0.5) * 26;
+      const r = Math.max(0, Math.min(255, parseInt(hex.substr(1,2),16) + v));
+      const g = Math.max(0, Math.min(255, parseInt(hex.substr(3,2),16) + v));
+      const b = Math.max(0, Math.min(255, parseInt(hex.substr(5,2),16) + v));
+      ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')'; ctx.fillRect(0, y, size, 2);
+    }
+    ctx.strokeStyle = 'rgba(180,180,190,0.14)';
+    for (let i = 0; i < 20; i++) { ctx.beginPath(); ctx.moveTo(Math.random()*size, Math.random()*size); ctx.lineTo(Math.random()*size, Math.random()*size); ctx.stroke(); }
+    for (let i = 0; i < 60; i++) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(Math.random()*size, Math.random()*size, 3, 3); }
+    const normalTex = this._generateNormalMap(ctx, size);
+    const roughTex = this._generateRoughnessMap(ctx, size, 0.32);
+    const tex = this._toTexture();
+    tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    return tex;
+  },
+  weaponPlasticTexture(baseColor) {
+    const size = 256;
+    const c = this._getCanvas(size); const ctx = this._ctx;
+    const hex = '#' + (baseColor || 0x1a1208).toString(16).padStart(6, '0');
+    ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 900; i++) {
+      const v = (Math.random() - 0.5) * 24;
+      const r = Math.max(0, Math.min(255, parseInt(hex.substr(1,2),16) + v));
+      const g = Math.max(0, Math.min(255, parseInt(hex.substr(3,2),16) + v));
+      const b = Math.max(0, Math.min(255, parseInt(hex.substr(5,2),16) + v));
+      ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',0.5)'; ctx.fillRect(Math.random()*size, Math.random()*size, 2, 2);
+    }
+    const normalTex = this._generateNormalMap(ctx, size);
+    const roughTex = this._generateRoughnessMap(ctx, size, 0.62);
+    const tex = this._toTexture();
+    tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    return tex;
+  },
+  weaponWoodTexture() {
+    const size = 256;
+    const c = this._getCanvas(size); const ctx = this._ctx;
+    ctx.fillStyle = '#3a2010'; ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 26; i++) {
+      ctx.strokeStyle = 'rgba(' + (50 + Math.random()*28) + ',' + (30 + Math.random()*16) + ',' + (12 + Math.random()*10) + ',0.7)';
+      ctx.lineWidth = 2 + Math.random()*3;
+      ctx.beginPath(); ctx.moveTo(0, i*10 + Math.random()*4);
+      for (let j = 0; j < size; j += 10) { ctx.lineTo(j, i*10 + Math.sin(j*0.06 + i)*3 + Math.random()*2); }
+      ctx.stroke();
+    }
+    const normalTex = this._generateNormalMap(ctx, size);
+    const roughTex = this._generateRoughnessMap(ctx, size, 0.6);
+    const tex = this._toTexture();
     tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
     return tex;
   }
@@ -4414,6 +4526,7 @@ const SceneBuilder = {
 // ---------- PLAYER CONTROLLER ----------
 const PlayerController = {
   yaw: 0, pitch: 0, bobPhase: 0, breathPhase: 0, footstepTimer: 0, hurtFlash: 0,
+  isSliding: false, slideTimer: 0,
   handleMouseMove(dx, dy) {
     this.yaw -= dx * Game.sensitivity;
     this.pitch -= dy * Game.sensitivity;
@@ -4432,14 +4545,31 @@ const PlayerController = {
     if (Game.keys['KeyD']) mx += 1;
     // Normalize
     if (mx !== 0 && mz !== 0) { mx *= 0.707; mz *= 0.707; }
+    // 滑铲：冲刺中按 C 键触发，持续 0.5 秒低姿态高速滑行
+    if (Game.keys['KeyC'] && !Game.keys['ControlLeft'] && p.isSprinting && p.onGround && !this.isSliding) {
+      this.isSliding = true;
+      this.slideTimer = 0.5;
+      p.isCrouching = true;
+    }
+    if (this.isSliding) {
+      this.slideTimer -= delta;
+      if (this.slideTimer <= 0) { this.isSliding = false; p.isCrouching = false; }
+    }
     // Speed
     let speed = CONFIG.walkSpeed;
-    if (Game.keys['ShiftLeft'] && !p.isCrouching && p.stamina > 0) { speed = CONFIG.sprintSpeed; p.isSprinting = true; p.stamina -= delta * 20; }
-    else { p.isSprinting = false; p.stamina = Math.min(100, p.stamina + delta * 15); }
-    if (Game.keys['ControlLeft'] || Game.keys['KeyC']) { speed = CONFIG.crouchSpeed; p.isCrouching = true; }
-    else p.isCrouching = false;
-    // ADS slows down
-    if (Game.isADS) speed *= 0.5;
+    if (this.isSliding) {
+      // 滑铲速度介于冲刺与冲刺加成之间
+      speed = CONFIG.sprintSpeed * 1.3;
+      p.isSprinting = true;
+    } else if (Game.keys['ShiftLeft'] && !p.isCrouching && p.stamina > 0) {
+      speed = CONFIG.sprintSpeed; p.isSprinting = true; p.stamina -= delta * 20;
+    } else {
+      p.isSprinting = false; p.stamina = Math.min(100, p.stamina + delta * 15);
+    }
+    if ((Game.keys['ControlLeft'] || Game.keys['KeyC']) && !this.isSliding) { speed = CONFIG.crouchSpeed; p.isCrouching = true; }
+    else if (!this.isSliding) p.isCrouching = false;
+    // ADS slows down (滑铲不受 ADS 减速影响)
+    if (Game.isADS && !this.isSliding) speed *= 0.5;
     // Calculate movement vector (relative to yaw)
     const cosY = Math.cos(this.yaw), sinY = Math.sin(this.yaw);
     const vx = (mx * cosY - mz * sinY) * speed;
@@ -4465,13 +4595,16 @@ const PlayerController = {
     if ((mx !== 0 || mz !== 0) && p.onGround) {
       this.bobPhase += delta * (p.isSprinting ? 12 : 8);
       const bob = Math.sin(this.bobPhase) * 0.04;
-      Game.camera.position.y = p.position.y + bob;
+      // 滑铲时压低视角
+      const slideDrop = this.isSliding ? 0.5 : 0;
+      Game.camera.position.y = p.position.y + bob - slideDrop;
       this.footstepTimer += delta;
       if (this.footstepTimer > (p.isSprinting ? 0.3 : 0.5)) { AudioSystem.playFootstep(); this.footstepTimer = 0; }
     } else {
       // Breathing
       this.breathPhase += delta * 1.5;
-      Game.camera.position.y = p.position.y + Math.sin(this.breathPhase) * 0.01;
+      const slideDrop = this.isSliding ? 0.5 : 0;
+      Game.camera.position.y = p.position.y + Math.sin(this.breathPhase) * 0.01 - slideDrop;
     }
     Game.camera.position.x = p.position.x; Game.camera.position.z = p.position.z;
     // Hurt flash
@@ -4746,17 +4879,22 @@ const weaponController = {
     if (this.weaponModel) { Game.camera.remove(this.weaponModel); }
     const group = new THREE.Group();
 
-    // Shared materials — metal parts roughness:0.3 metalness:0.85, plastic/wood roughness:0.6 metalness:0.1
-    const matMetal = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.3, metalness: 0.85 });
-    const matMetalBDark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3, metalness: 0.85 });
-    const matBarrel = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.3, metalness: 0.85 });
-    const matPlastic = new THREE.MeshStandardMaterial({ color: 0x1a1208, roughness: 0.6, metalness: 0.1 });
-    const matWood = new THREE.MeshStandardMaterial({ color: 0x3a2010, roughness: 0.6, metalness: 0.1 });
+    // Shared materials — PBR 贴图（金属拉丝 / 聚合物颗粒 / 木纹）
+    const _wMetal = TextureFactory.weaponMetalTexture(0x2a2a2a);
+    const _wMetalD = TextureFactory.weaponMetalTexture(0x1a1a1a);
+    const _wBarrel = TextureFactory.weaponMetalTexture(0x151515);
+    const _wPlastic = TextureFactory.weaponPlasticTexture(0x1a1208);
+    const _wWood = TextureFactory.weaponWoodTexture();
+    const matMetal = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.3, metalness: 0.85, map: _wMetal, normalMap: _wMetal.userData.normalMap, roughnessMap: _wMetal.userData.roughnessMap });
+    const matMetalBDark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3, metalness: 0.85, map: _wMetalD, normalMap: _wMetalD.userData.normalMap, roughnessMap: _wMetalD.userData.roughnessMap });
+    const matBarrel = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.3, metalness: 0.85, map: _wBarrel, normalMap: _wBarrel.userData.normalMap, roughnessMap: _wBarrel.userData.roughnessMap });
+    const matPlastic = new THREE.MeshStandardMaterial({ color: 0x1a1208, roughness: 0.6, metalness: 0.1, map: _wPlastic, normalMap: _wPlastic.userData.normalMap, roughnessMap: _wPlastic.userData.roughnessMap });
+    const matWood = new THREE.MeshStandardMaterial({ color: 0x3a2010, roughness: 0.6, metalness: 0.1, map: _wWood, normalMap: _wWood.userData.normalMap, roughnessMap: _wWood.userData.roughnessMap });
     const matGlass = new THREE.MeshStandardMaterial({ color: 0x0044aa, roughness: 0.1, metalness: 0.5, transparent: true, opacity: 0.6 });
 
     // Helper to add mesh with shadow — all geometry segments >= 16
     const addPart = (geo, mat, x, y, z, rx, ry, rz) => {
-      const m = new THREE.Mesh(geo, mBat);
+      const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
       if (rx !== undefined) m.rotation.x = rx;
       if (ry !== undefined) m.rotation.y = ry;
@@ -5666,10 +5804,20 @@ class Monster {
       group.add(light);
       return eye;
     };
+    // Helper: organic PBR skin material with normal + roughness maps
+    const _skin = (color, roughness, metalness, style) => {
+      const tex = TextureFactory.monsterSkinTexture(color, style);
+      const m = new THREE.MeshStandardMaterial({
+        color: color, roughness: roughness, metalness: metalness,
+        map: tex, normalMap: tex.userData.normalMap, roughnessMap: tex.userData.roughnessMap
+      });
+      m.userData.tex = tex;
+      return m;
+    };
 
     if (this.type === 'hound') {
       // === HOUND: Eyeless four-legged beast ===
-      const mat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.9, metalness: 0 });
+      const mat = _skin(def.color, 0.85, 0.05, 'flesh');
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1, metalness: 0 });
       // Body: elongated ellipsoid
       const body = _add(new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 16), mat));
@@ -5716,7 +5864,7 @@ class Monster {
 
     } else if (this.type === 'stalker') {
       // === STALKER: Tall thin stone humanoid, Weeping Angel style ===
-      const mat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.8, metalness: 0.1 });
+      const mat = _skin(def.color, 0.75, 0.15, 'scale');
       const plateMat = new THREE.MeshStandardMaterial({ color: 0x6a6a70, roughness: 0.7, metalness: 0.15 });
       // Torso: slender ellipsoid
       const torso = _add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 20), mat));
@@ -5836,7 +5984,7 @@ class Monster {
         _glowEye(0.03, def.eyeColor, 0.1, 0.35, -0.34);
       } else {
         // Exposed form: twisted humanoid
-        const mat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.7, metalness: 0 });
+        const mat = _skin(def.color, 0.72, 0.05, 'flesh');
         const patchMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.7, metalness: 0 });
         // Asymmetric torso (3 overlapping spheres)
         const t1 = _add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 18), mat));
@@ -5885,7 +6033,7 @@ class Monster {
 
     } else if (this.type === 'partygoer') {
       // === PARTYGOER: Yellow humanoid with party hat ===
-      const mat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.4, metalness: 0.1 });
+      const mat = _skin(def.color, 0.45, 0.08, 'flesh');
       const maskMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0 });
       const redMat = new THREE.MeshStandardMaterial({ color: 0xff2222, roughness: 0.4, metalness: 0.1 });
       const yellowMat = new THREE.MeshStandardMaterial({ color: 0xffdd00, roughness: 0.4, metalness: 0.1 });
@@ -5947,7 +6095,7 @@ class Monster {
       }
     } else if (this.type === 'crawler') {
       // === CRAWLER: Detailed 3D model ===
-      const mat = new THREE.MeshStandardMaterial({ color: 0x4a2818, roughness: 0.6, metalness: 0.2 });
+      const mat = _skin(0x4a2818, 0.6, 0.2, 'flesh');
       const boneMat = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.5, metalness: 0.15 });
       const fleshMat = new THREE.MeshStandardMaterial({ color: 0x6a3828, roughness: 0.8, metalness: 0 });
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a0a05, roughness: 0.9, metalness: 0 });
@@ -6336,7 +6484,7 @@ class Monster {
       hair3.rotation.z = 0.22;
     } else if (this.type === 'mimic') {
       // === MIMIC: Detailed 3D model ===
-      const matR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.6, metalness: 0.2 });
+      const matR = _skin(0x2a2a3a, 0.6, 0.2, 'flesh');
       const boneMatR = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.5, metalness: 0.15 });
       const fleshMatR = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.8, metalness: 0 });
       const darkMatR = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.9, metalness: 0 });
@@ -6725,7 +6873,7 @@ class Monster {
       hair3R.rotation.z = 0.22;
     } else if (this.type === 'weeper') {
       // === WEEPER: Detailed 3D model ===
-      const matRR = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.6, metalness: 0.2 });
+      const matRR = _skin(0x4a4a5a, 0.6, 0.2, 'slime');
       const boneMatRR = new THREE.MeshStandardMaterial({ color: 0x6a6a7a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRR = new THREE.MeshStandardMaterial({ color: 0x5a5a6a, roughness: 0.8, metalness: 0 });
       const darkMatRR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.9, metalness: 0 });
@@ -7114,7 +7262,7 @@ class Monster {
       hair3RR.rotation.z = 0.22;
     } else if (this.type === 'hollow') {
       // === HOLLOW: Detailed 3D model ===
-      const matRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6, metalness: 0.2 });
+      const matRRR = _skin(0x1a1a1a, 0.6, 0.2, 'flesh');
       const boneMatRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8, metalness: 0 });
       const darkMatRRR = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9, metalness: 0 });
@@ -7503,7 +7651,7 @@ class Monster {
       hair3RRR.rotation.z = 0.22;
     } else if (this.type === 'glitch') {
       // === GLITCH: Detailed 3D model ===
-      const matRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.6, metalness: 0.2 });
+      const matRRRR = _skin(0x1a1a2a, 0.6, 0.2, 'crystal');
       const boneMatRRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8, metalness: 0 });
       const darkMatRRRR = new THREE.MeshStandardMaterial({ color: 0x0a0a1a, roughness: 0.9, metalness: 0 });
@@ -7892,7 +8040,7 @@ class Monster {
       hair3RRRR.rotation.z = 0.22;
     } else if (this.type === 'wraith') {
       // === WRAITH: Detailed 3D model ===
-      const matRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRR = _skin(0x2a2a3a, 0.6, 0.2, 'flesh');
       const boneMatRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a4a5a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.9, metalness: 0 });
@@ -8281,7 +8429,7 @@ class Monster {
       hair3RRRRR.rotation.z = 0.22;
     } else if (this.type === 'brute') {
       // === BRUTE: Detailed 3D model ===
-      const matRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRR = _skin(0x3a2a1a, 0.6, 0.2, 'flesh');
       const boneMatRRRRRR = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a1a0a, roughness: 0.9, metalness: 0 });
@@ -8670,7 +8818,7 @@ class Monster {
       hair3RRRRRR.rotation.z = 0.22;
     } else if (this.type === 'siren') {
       // === SIREN: Detailed 3D model ===
-      const matRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a2a3a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRR = _skin(0x1a2a3a, 0.6, 0.2, 'slime');
       const boneMatRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x0a1a2a, roughness: 0.9, metalness: 0 });
@@ -9059,7 +9207,7 @@ class Monster {
       hair3RRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'doll') {
       // === DOLL: Detailed 3D model ===
-      const matRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRRR = _skin(0x6a5a4a, 0.6, 0.2, 'flesh');
       const boneMatRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x7a6a5a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.9, metalness: 0 });
@@ -9448,7 +9596,7 @@ class Monster {
       hair3RRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'shadow') {
       // === SHADOW: Detailed 3D model ===
-      const matRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRRRR = _skin(0x0a0a0a, 0.6, 0.2, 'flesh');
       const boneMatRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, metalness: 0 });
@@ -9837,7 +9985,7 @@ class Monster {
       hair3RRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'spider') {
       // === SPIDER: Detailed 3D model ===
-      const matRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a1a1a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRRRRR = _skin(0x2a1a1a, 0.6, 0.2, 'scale');
       const boneMatRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a3a3a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a2a2a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a0a0a, roughness: 0.9, metalness: 0 });
@@ -10226,7 +10374,7 @@ class Monster {
       hair3RRRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'titan') {
       // === TITAN: Detailed 3D model ===
-      const matRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRRRRRR = _skin(0x3a3a2a, 0.6, 0.2, 'scale');
       const boneMatRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x5a5a4a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a1a, roughness: 0.9, metalness: 0 });
@@ -10615,7 +10763,7 @@ class Monster {
       hair3RRRRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'swarm') {
       // === SWARM: Detailed 3D model ===
-      const matRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a1a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRRRRRRR = _skin(0x2a2a1a, 0.6, 0.2, 'scale');
       const boneMatRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a4a3a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a0a, roughness: 0.9, metalness: 0 });
@@ -11004,7 +11152,7 @@ class Monster {
       hair3RRRRRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'priest') {
       // === PRIEST: Detailed 3D model ===
-      const matRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x1a1a2a, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRRRRRRRR = _skin(0x1a1a2a, 0.6, 0.2, 'flesh');
       const boneMatRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0xc0a030, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x0a0a1a, roughness: 0.9, metalness: 0 });
@@ -11393,7 +11541,7 @@ class Monster {
       hair3RRRRRRRRRRRRR.rotation.z = 0.22;
     } else if (this.type === 'abomination') {
       // === ABOMINATION: Detailed 3D model ===
-      const matRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x4a2020, roughness: 0.6, metalness: 0.2 });
+      const matRRRRRRRRRRRRRR = _skin(0x4a2020, 0.6, 0.2, 'flesh');
       const boneMatRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.5, metalness: 0.15 });
       const fleshMatRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 0.8, metalness: 0 });
       const darkMatRRRRRRRRRRRRRR = new THREE.MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.9, metalness: 0 });
@@ -11788,6 +11936,18 @@ class Monster {
     const dist = this.position.distanceTo(playerPos);
     const def = this.def;
 
+    // Death: 递增计时并播放倒下动画，之后由主循环移除
+    if (this.state === 'dead') {
+      this.deathTimer += delta;
+      if (this.mesh) {
+        const k = Math.min(1, this.deathTimer / 0.5);
+        this.mesh.rotation.z = k * 1.5708;
+        this.mesh.position.y = this.position.y * (1 - k * 0.4);
+        this.mesh.scale.set(1, 1, 1);
+      }
+      return;
+    }
+
     // Hit flash recovery
     if (this.hitFlash > 0) {
       this.hitFlash -= delta * 5;
@@ -11811,6 +11971,26 @@ class Monster {
         const dx = playerPos.x - this.position.x;
         const dz = playerPos.z - this.position.z;
         this.mesh.rotation.y = Math.atan2(dx, dz);
+      }
+      // 生物感动画：呼吸起伏 + 移动摆动（除非已死亡）
+      if (this.state !== 'dead') {
+        this._animT = (this._animT || Math.random() * 10) + delta;
+        const t = this._animT;
+        // 呼吸：躯干轻微缩放
+        const breathe = 1 + Math.sin(t * 2.2) * 0.025;
+        this.mesh.scale.set(breathe, 1 + Math.sin(t * 2.2) * 0.04, breathe);
+        // 移动时的身体俯仰/侧倾摆动
+        const moving = (this.state === 'chase' || this.state === 'attack');
+        if (moving) {
+          const speedRatio = Math.min(1, this.def.speed / 6);
+          this.mesh.rotation.z = Math.sin(t * 8) * 0.04 * speedRatio;
+          this.mesh.rotation.x = Math.sin(t * 4) * 0.03 * speedRatio;
+        } else {
+          this.mesh.rotation.z *= 0.9;
+          this.mesh.rotation.x *= 0.9;
+        }
+        // 呼吸起伏上下微动
+        this.mesh.position.y = this.position.y + Math.abs(Math.sin(t * 2.2)) * 0.04;
       }
     }
 
@@ -12021,10 +12201,20 @@ class Monster {
     this.state = 'dead';
     this.deathTimer = 0;
     Game.killCount++;
-    rpgSystem.addExp(this.def.expReward);
-    Game.player.coins += this.def.coinReward;
-    Game.lootValue += this.def.coinReward;
+    // 连杀系统：3秒内连续击杀叠加 combo，奖励递增
+    Game.combo = (Game.comboTimer > 0) ? Game.combo + 1 : 1;
+    Game.comboTimer = 3.0;
+    Game.comboMax = Math.max(Game.comboMax, Game.combo);
+    const comboBonus = Math.min(Game.combo - 1, 5) * 0.2; // 每层 +20% 经验金币
+    const expGain = Math.round(this.def.expReward * (1 + comboBonus));
+    const coinGain = Math.round(this.def.coinReward * (1 + comboBonus));
+    rpgSystem.addExp(expGain);
+    Game.player.coins += coinGain;
+    Game.lootValue += coinGain;
     AudioSystem.playMonsterGrowl(this.type);
+    if (Game.combo >= 3) {
+      uiSystem.showMessage('连杀 x' + Game.combo + '！奖励+'+Math.round(comboBonus*100)+'%', 1200, '#ffcc00');
+    }
     // Death particle effect
     this._deathEffect();
   }
@@ -12036,7 +12226,7 @@ class Monster {
       const geo = new THREE.SphereGeometry(0.08, 4, 4);
       const mat = new THREE.MeshBasicMaterial({ color: this.def.color, transparent: true, opacity: 0.8 });
       const p = new THREE.Mesh(geo, mat);
-      p.pBosition.copBy(pBos); p.pBosition.y += 0.5;
+      p.position.copy(pos); p.position.y += 0.5;
       Game.scene.add(p);
       const vx = (Math.random() - 0.5) * 3;
       const vy = Math.random() * 3;
@@ -1780236,6 +1780426,12 @@ function update(delta) {
       if (m.mesh) Game.scene.remove(m.mesh);
       Game.monsters.splice(i, 1);
     }
+  }
+  
+  // 连杀计时递减
+  if (Game.comboTimer > 0) {
+    Game.comboTimer -= delta;
+    if (Game.comboTimer <= 0) Game.combo = 0;
   }
   
   // Update skills
