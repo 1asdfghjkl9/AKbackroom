@@ -412,6 +412,11 @@ canvas{display:block}
 <script src="https://unpkg.com/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/SSAOShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/SMAAShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/SMAAPass.js"></script>
 <script>
 // ===== GAME STATE =====
 const Game = {
@@ -1175,19 +1180,78 @@ const AudioSystem = {
     src.connect(filter); filter.connect(gain); gain.connect(this.masterGain);
     src.start(); src.stop(this._now()+dur);
   },
+  // 噪声爆发（带包络 + 带通扫频），用于真实枪声/碰撞
+  _noiseBurst(dur, vol, filterType, freqStart, freqEnd) {
+    if (!this.ctx) return;
+    const bufSize = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.pow(1 - i / bufSize, 2); // 物理式快速衰减
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const gain = this.ctx.createGain();
+    const t = this._now();
+    gain.gain.setValueAtTime(vol || 0.3, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = filterType || 'bandpass';
+    filter.frequency.setValueAtTime(freqStart || 2000, t);
+    if (freqEnd) filter.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+    filter.Q.value = filter.type === 'bandpass' ? 0.8 : 1;
+    src.connect(filter); filter.connect(gain); gain.connect(this.masterGain);
+    src.start(t); src.stop(t + dur);
+  },
+  // 真实枪声：高频瞬态 crack + 主体噪声(带通下扫) + 低频 thump
+  _gunshot(baseFreq) {
+    if (!this.ctx) return;
+    this._noiseBurst(0.025, 0.5, 'highpass', 3800);
+    this._noiseBurst(0.11, 0.6, 'bandpass', baseFreq * 10, baseFreq * 2.2);
+    this._tone(baseFreq, 0.14, 'sine', 0.55, baseFreq * 0.22);
+    if (baseFreq < 110) this._tone(baseFreq * 0.5, 0.2, 'sine', 0.4, baseFreq * 0.15);
+  },
+  // 金属碰撞（换弹咔哒）
+  _clang(freq) {
+    this._tone(freq, 0.03, 'triangle', 0.28, freq * 0.4);
+    this._noiseBurst(0.025, 0.22, 'highpass', freq * 2);
+  },
+  // 怪物咆哮：锯齿 + 失真 + LFO 颤音 + 低频滑音
+  _roar(freq) {
+    if (!this.ctx) return;
+    const t = this._now(), dur = 0.6;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq * 0.4), t + dur);
+    const shaper = this.ctx.createWaveShaper();
+    const curve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const x = i * 2 / 256 - 1; curve[i] = Math.tanh(x * 3); }
+    shaper.curve = curve;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.25, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const lfo = this.ctx.createOscillator(); lfo.frequency.value = 12;
+    const lfoGain = this.ctx.createGain(); lfoGain.gain.value = freq * 0.15;
+    lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+    osc.connect(shaper); shaper.connect(gain); gain.connect(this.masterGain);
+    osc.start(t); lfo.start(t); osc.stop(t + dur); lfo.stop(t + dur);
+  },
   playGunshot(type) {
     if (!this.ctx) return;
-    const freqMap = { ar: 150, smg: 200, sg: 80, sr: 100, pg: 250 };
-    this._noise(0.08, 0.4, 3000);
-    this._tone(freqMap[type]||150, 0.05, 'square', 0.3, 50);
+    const freqMap = { ar: 140, smg: 180, sg: 70, sr: 90, pg: 220 };
+    this._gunshot(freqMap[type] || 150);
   },
-  playReload() { this._tone(400,0.05,'sine',0.2); setTimeout(()=>this._tone(300,0.05,'sine',0.2),100); setTimeout(()=>this._tone(500,0.08,'sine',0.2),250); },
+  playReload() {
+    this._clang(2600); setTimeout(() => this._clang(1900), 120);
+    setTimeout(() => this._clang(2300), 260); setTimeout(() => this._clang(2900), 420);
+  },
   playMonsterGrowl(type) {
-    const f = { hound: 80, stalker: 50, smiler: 200, skinstealer: 60, partygoer: 120 }[type] || 80;
-    this._tone(f, 0.5, 'sawtooth', 0.15, f*0.5);
+    const f = { hound: 90, stalker: 55, smiler: 200, skinstealer: 65, partygoer: 130, brute: 45, titan: 35, spider: 120, abomination: 40, swarm: 150 }[type] || 80;
+    this._roar(f);
   },
-  playFootstep() { this._noise(0.03, 0.08, 500); },
-  playHurt() { this._tone(200, 0.15, 'sawtooth', 0.3, 80); },
+  playFootstep() { this._noiseBurst(0.045, 0.22, 'lowpass', 420); this._tone(90, 0.06, 'sine', 0.16, 45); },
+  playHurt() { this._tone(180, 0.18, 'sawtooth', 0.3, 70); this._noiseBurst(0.06, 0.22, 'lowpass', 800); },
   playPickup() { this._tone(600,0.06,'sine',0.2); setTimeout(()=>this._tone(800,0.06,'sine',0.2),80); },
   playLevelUp() { this._tone(500,0.1,'sine',0.3); setTimeout(()=>this._tone(700,0.1,'sine',0.3),100); setTimeout(()=>this._tone(900,0.15,'sine',0.3),200); },
   playExtractAlarm() {
@@ -1206,15 +1270,21 @@ const AudioSystem = {
     this.ambientNode = osc;
   },
   playJumpScare() {
-    this._noise(0.3, 0.6, 5000);
-    this._tone(1000, 0.2, 'sawtooth', 0.4, 200);
+    this._noiseBurst(0.4, 0.6, 'bandpass', 6000, 1500);
+    this._tone(1200, 0.25, 'sawtooth', 0.4, 150);
+    this._tone(90, 0.3, 'sine', 0.35, 40);
   },
   stopAmbient() { if (this.ambientNode) { try { this.ambientNode.stop(); } catch(e){} this.ambientNode = null; } },
   // === v7.0 NEW AUDIO FUNCTIONS (20) ===
   playShieldUp() { this._tone(300,0.15,'sine',0.2); this._tone(500,0.15,'sine',0.15); this._tone(700,0.15,'sine',0.1); },
   playTeleport() { this._tone(800,0.2,'sawtooth',0.15,200); },
   playCloak() { this._tone(1000,0.1,'sine',0.12); this._tone(300,0.1,'sine',0.1); this._tone(100,0.15,'sine',0.08); },
-  playExplosion() { this._noise(0.5,0.3); this._tone(80,0.3,'sawtooth',0.2,40); this._tone(40,0.3,'sawtooth',0.15,20); },
+  playExplosion() {
+    this._noiseBurst(0.6, 0.5, 'lowpass', 1200, 200);
+    this._tone(90, 0.4, 'sine', 0.4, 30);
+    this._tone(45, 0.5, 'sine', 0.3, 18);
+    this._noiseBurst(0.04, 0.5, 'highpass', 5000);
+  },
   playAlarmLoop() { this._tone(440,0.08,'square',0.15); setTimeout(()=>this._tone(440,0.08,'square',0.15),200); },
   playHeartbeat() { this._tone(60,0.12,'sine',0.2); setTimeout(()=>this._tone(50,0.1,'sine',0.15),150); },
   playWhisper() { this._noise(0.08,0.5,'highpass',2000); },
@@ -1227,7 +1297,7 @@ const AudioSystem = {
   playWindHowl() { this._noise(0.1,1.0,'lowpass',500); },
   playFire() { this._noise(0.12,0.5,'lowpass',800); },
   playElectric() { this._tone(3000,0.02,'sawtooth',0.08); this._tone(2000,0.02,'sawtooth',0.06); this._tone(3000,0.02,'sawtooth',0.05); this._tone(2000,0.02,'sawtooth',0.04); },
-  playGrowl() { this._tone(80,0.15,'sawtooth',0.15,60); this._tone(60,0.15,'sawtooth',0.12,50); this._tone(50,0.15,'sawtooth',0.1,40); this._tone(40,0.2,'sawtooth',0.08); },
+  playGrowl() { this._roar(70); },
   playChime() { this._tone(523,0.08,'sine',0.1); this._tone(659,0.08,'sine',0.1); this._tone(784,0.08,'sine',0.1); this._tone(1047,0.12,'sine',0.12); },
   playError() { this._tone(200,0.08,'square',0.1); this._tone(150,0.08,'square',0.08); this._tone(200,0.08,'square',0.06); this._tone(150,0.08,'square',0.05); },
   playCountdown() { this._tone(440,0.1,'sine',0.1); setTimeout(()=>this._tone(440,0.1,'sine',0.1),300); setTimeout(()=>this._tone(440,0.1,'sine',0.1),600); setTimeout(()=>this._tone(880,0.2,'sine',0.15),900); }
@@ -4693,6 +4763,13 @@ const WEAPONS = {
 };
 
 // ---------- WEAPON CONTROLLER ----------
+// 各武器真实枪口初速 (m/s)，用于弹道下坠物理
+const MUZZLE_VELOCITY = {
+  melee: 0, pg: 360, smg: 400, ar: 850, sg: 420, sr: 900,
+  lmg: 820, hmg: 880, dmr: 880, dmr_s: 320, gl: 80, rl: 120,
+  crossbow: 90, bow: 70, katana: 0, hammer: 0, shield: 0
+};
+
 const weaponController = {
   currentWeapon: null,
   currentAmmo: 0,
@@ -4830,7 +4907,6 @@ const weaponController = {
   },
 
   _fireRay(wpn, spread) {
-    const raycaster = new THREE.Raycaster();
     const dir = new THREE.Vector3();
     Game.camera.getWorldDirection(dir);
     // Apply spread
@@ -4839,60 +4915,90 @@ const weaponController = {
     dir.y += (Math.random() - 0.5) * Math.tan(spreadRad);
     dir.z += (Math.random() - 0.5) * Math.tan(spreadRad);
     dir.normalize();
-    raycaster.set(Game.camera.position, dir);
-    raycaster.far = wpn.range;
 
-    // Check monster hits
+    // ===== 弹道物理：重力下坠（分段抛物线步进） =====
+    const muzzleVel = (wpn && wpn.muzzleVel) || MUZZLE_VELOCITY[wpn.type] || 280; // m/s
+    const g = 9.8;
+    const wallObjs = Game.scene.children.filter(o => o.isMesh && !o.userData.item && !o.userData.monster);
+    const raycaster = new THREE.Raycaster();
+    const steps = Math.max(5, Math.min(24, Math.ceil(wpn.range / 3)));
+    const dt = (wpn.range / steps) / muzzleVel;
+    let pos = Game.camera.position.clone();
+    let vel = dir.clone().multiplyScalar(muzzleVel);
+    let traveled = 0;
+
     let hitMonster = null;
     let hitDist = wpn.range;
     let hitPoint = null;
     let isHeadshot = false;
+    let wallNormal = null;
 
-    for (let m of Game.monsters) {
-      if (m.state === 'dead') continue;
-      if (!m.mesh) continue;
-      const hits = raycaster.intersectObject(m.mesh, true);
-      if (hits.length > 0 && hits[0].distance < hitDist) {
-        hitDist = hits[0].distance;
-        hitMonster = m;
-        hitPoint = hits[0].point;
-        // Check headshot
-        if (m.headMesh && hits[0].object === m.headMesh) isHeadshot = true;
-        else if (hits[0].point.y > m.position.y + m.headHeight) isHeadshot = true;
+    for (let s = 0; s < steps; s++) {
+      vel.y -= g * dt; // 重力加速度
+      const next = pos.clone().addScaledVector(vel, dt);
+      const segDir = next.clone().sub(pos);
+      const segLen = segDir.length();
+      if (segLen < 1e-6) break;
+      segDir.normalize();
+      raycaster.set(pos, segDir);
+      raycaster.far = segLen;
+
+      let hitThis = null, hitPointThis = null, hitHead = false, isMonster = false;
+      for (let m of Game.monsters) {
+        if (m.state === 'dead' || !m.mesh) continue;
+        m.mesh.updateMatrixWorld(true);
+        const hits = raycaster.intersectObject(m.mesh, true);
+        if (hits.length > 0) {
+          hitThis = m;
+          hitPointThis = hits[0].point;
+          isMonster = true;
+          if (m.headMesh && hits[0].object === m.headMesh) hitHead = true;
+          else if (hits[0].point.y > m.position.y + m.headHeight) hitHead = true;
+          break;
+        }
       }
-    }
+      if (!hitThis) {
+        const wallHits = raycaster.intersectObjects(wallObjs, false);
+        if (wallHits.length > 0) {
+          hitPointThis = wallHits[0].point;
+          if (wallHits[0].face) wallNormal = wallHits[0].face.normal.clone();
+        }
+      }
 
-    // Check wall hits (for tracer endpoint)
-    let wallHit = null;
-    const wallObjs = Game.scene.children.filter(o => o.isMesh && !o.userData.item && !o.userData.monster);
-    const wallHits = raycaster.intersectObjects(wallObjs, false);
-    if (wallHits.length > 0 && wallHits[0].distance < hitDist) {
-      hitDist = wallHits[0].distance;
-      hitMonster = null;
-      hitPoint = wallHits[0].point;
+      if (hitPointThis) {
+        const d = traveled + pos.distanceTo(hitPointThis);
+        if (d < hitDist) {
+          hitDist = d;
+          hitPoint = hitPointThis;
+          if (isMonster) { hitMonster = hitThis; isHeadshot = hitHead; wallNormal = null; }
+          else { hitMonster = null; }
+        }
+        break;
+      }
+
+      pos = next;
+      traveled += segLen;
     }
 
     // Damage
     if (hitMonster) {
       let dmg = wpn.damage;
-      // Distance falloff
       const effRange = wpn.range;
       if (hitDist > effRange * 0.7) {
         dmg *= Math.max(0.3, 1 - (hitDist - effRange * 0.7) / (effRange * 0.3));
       }
-      // Headshot
       if (isHeadshot) dmg *= 2;
-      // Sniper penetration
       hitMonster.takeDamage(Math.round(dmg), isHeadshot, wpn.type);
-      // Blood effect
-      if (hitPoint) this._showBloodEffect(hitPoint);
-      // 命中标记 + 伤害数字
+      if (hitPoint) this._showBloodEffect(hitPoint, dir);
       this._showHitMarker(isHeadshot, Math.round(dmg));
+    } else if (hitPoint && wallNormal) {
+      // 命中墙体的火花溅射
+      this._showImpactEffect(hitPoint, wallNormal);
     }
 
-    // Tracer
+    // Tracer（下坠弧线拖尾）
     const start = Game.camera.position.clone();
-    const end = hitPoint || start.clone().add(dir.multiplyScalar(wpn.range));
+    const end = hitPoint ? hitPoint.clone() : start.clone().add(dir.clone().multiplyScalar(wpn.range));
     this._showTracer(start, end);
   },
 
@@ -5024,10 +5130,18 @@ const weaponController = {
         this.weaponModel.rotation.z = 0;
       }
     }
-    // Muzzle flash fade
+    // Muzzle flash fade（多层火光 + 点光源同时衰减）
     if (this.muzzleFlash) {
-      this.muzzleFlash.material.opacity *= 0.7;
+      this.muzzleFlash.material.opacity *= 0.65;
       if (this.muzzleFlash.material.opacity < 0.05) this.muzzleFlash.visible = false;
+    }
+    if (this.muzzleFlash2) {
+      this.muzzleFlash2.material.opacity *= 0.55;
+      if (this.muzzleFlash2.material.opacity < 0.04) this.muzzleFlash2.visible = false;
+    }
+    if (this.muzzleLight) {
+      this.muzzleLight.intensity *= 0.6;
+      if (this.muzzleLight.intensity < 0.05) this.muzzleLight.intensity = 0;
     }
   },
 
@@ -5854,38 +5968,223 @@ const weaponController = {
     Game.camera.add(group);
     this.weaponModel = group;
 
-    // Muzzle flash
+    // Muzzle flash（多层星芒火光）
     const flashGeo = new THREE.PlaneGeometry(0.15, 0.15);
-    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0, side: THREE.DoubleSide });
+    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const flash = new THREE.Mesh(flashGeo, flashMat);
     flash.position.set(0, 0.03, -0.35);
     flash.visible = false;
     group.add(flash);
     this.muzzleFlash = flash;
+    // 第二层更亮的星芒（枪口焰内核）
+    const flash2Geo = new THREE.PlaneGeometry(0.22, 0.22);
+    const flash2Mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flash2 = new THREE.Mesh(flash2Geo, flash2Mat);
+    flash2.position.set(0, 0.03, -0.36);
+    flash2.visible = false;
+    group.add(flash2);
+    this.muzzleFlash2 = flash2;
+    // 枪口火光点光源（动态照明）
+    const muzzLight = new THREE.PointLight(0xffaa33, 0, 7, 2);
+    muzzLight.position.set(0, 0.03, -0.42);
+    group.add(muzzLight);
+    this.muzzleLight = muzzLight;
   },
 
   _showMuzzleFlash() {
     if (!this.muzzleFlash) return;
     this.muzzleFlash.visible = true;
-    this.muzzleFlash.material.opacity = 0.8;
+    this.muzzleFlash.material.opacity = 0.9;
     this.muzzleFlash.rotation.z = Math.random() * Math.PI;
+    this.muzzleFlash.scale.setScalar(0.8 + Math.random() * 0.7);
+    if (this.muzzleFlash2) {
+      this.muzzleFlash2.visible = true;
+      this.muzzleFlash2.material.opacity = 0.7;
+      this.muzzleFlash2.rotation.z = Math.random() * Math.PI;
+      this.muzzleFlash2.scale.setScalar(0.6 + Math.random() * 0.8);
+    }
+    if (this.muzzleLight) {
+      this.muzzleLight.intensity = 2.2 + Math.random() * 1.5;
+    }
   },
 
   _showTracer(start, end) {
-    const geo = new THREE.BufferGeometry().setFromPoints([start, end]);
-    const mat = new THREE.LineBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0.6 });
+    // 弹道下坠弧线拖尾：外层光晕 + 内层亮核
+    const mid = start.clone().add(end).multiplyScalar(0.5);
+    mid.y -= 0.03 + (start.distanceTo(end) * 0.004); // 轻微下坠弧线
+    const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+    const pts = curve.getPoints(24);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     const line = new THREE.Line(geo, mat);
     Game.scene.add(line);
-    setTimeout(() => { Game.scene.remove(line); geo.dispose(); mat.dispose(); }, 50);
+    // 内层亮白核（更细更亮）
+    const pts2 = curve.getPoints(24);
+    const geo2 = new THREE.BufferGeometry().setFromPoints(pts2);
+    const mat2 = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+    const core = new THREE.Line(geo2, mat2);
+    Game.scene.add(core);
+    let life = 0.06;
+    const fade = () => {
+      life -= 0.016;
+      mat.opacity = Math.max(0, life / 0.06) * 0.85;
+      mat2.opacity = Math.max(0, life / 0.06) * 0.5;
+      if (life <= 0) { Game.scene.remove(line); Game.scene.remove(core); geo.dispose(); geo2.dispose(); mat.dispose(); mat2.dispose(); return; }
+      requestAnimationFrame(fade);
+    };
+    fade();
   },
 
-  _showBloodEffect(pos) {
-    const geo = new THREE.SphereGeometry(0.1, 4, 4);
-    const mat = new THREE.MeshBasicMaterial({ color: 0x880000, transparent: true, opacity: 0.8 });
-    const blood = new THREE.Mesh(geo, mat);
-    blood.position.copy(pos);
-    Game.scene.add(blood);
-    setTimeout(() => { Game.scene.remove(blood); geo.dispose(); mat.dispose(); }, 300);
+  _showBloodEffect(pos, dir) {
+    if (typeof FXSystem !== 'undefined') {
+      FXSystem.burst({
+        pos: pos.clone(),
+        count: 14,
+        color: 0xaa0000,
+        size: 0.06,
+        speed: 4,
+        life: 0.6,
+        gravity: 12,
+        blending: THREE.NormalBlending,
+        dir: dir,
+        spread: 0.6,
+        flicker: 0
+      });
+      // 血雾（半透明大颗粒慢速扩散）
+      FXSystem.burst({
+        pos: pos.clone(),
+        count: 6,
+        color: 0x770000,
+        size: 0.12,
+        speed: 1.5,
+        life: 0.9,
+        gravity: 2,
+        blending: THREE.NormalBlending,
+        dir: dir,
+        spread: 1.2,
+        flicker: 0
+      });
+    } else {
+      const geo = new THREE.SphereGeometry(0.1, 4, 4);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x880000, transparent: true, opacity: 0.8 });
+      const blood = new THREE.Mesh(geo, mat);
+      blood.position.copy(pos);
+      Game.scene.add(blood);
+      setTimeout(() => { Game.scene.remove(blood); geo.dispose(); mat.dispose(); }, 300);
+    }
+  },
+
+  // 命中墙体/地面的火花溅射
+  _showImpactEffect(pos, normal) {
+    if (typeof FXSystem === 'undefined') return;
+    FXSystem.burst({
+      pos: pos.clone(),
+      count: 10,
+      color: 0xffcc66,
+      size: 0.04,
+      speed: 3,
+      life: 0.35,
+      gravity: 9.8,
+      blending: THREE.AdditiveBlending,
+      dir: normal ? normal.clone().negate() : new THREE.Vector3(0, 1, 0),
+      spread: 0.9,
+      flicker: 1
+    });
+    // 烟尘
+    FXSystem.burst({
+      pos: pos.clone(),
+      count: 4,
+      color: 0x887766,
+      size: 0.1,
+      speed: 1.2,
+      life: 0.6,
+      gravity: -0.5,
+      blending: THREE.NormalBlending,
+      dir: new THREE.Vector3(0, 1, 0),
+      spread: 1.0,
+      flicker: 0
+    });
+  }
+};
+
+// ==================== 高级粒子系统（方案C：血雾/火花/烟尘/枪口焰） ====================
+const FXSystem = {
+  pool: [],
+  _geoCache: {},
+
+  _getGeo(key, makeFn) {
+    if (!this._geoCache[key]) this._geoCache[key] = makeFn();
+    return this._geoCache[key];
+  },
+
+  burst(opts) {
+    const count = opts.count || 8;
+    for (let i = 0; i < count; i++) this._spawn(opts);
+  },
+
+  _spawn(opts) {
+    if (!Game.scene) return;
+    const geo = this._getGeo('sphere', () => new THREE.SphereGeometry(1, 6, 6));
+    const mat = new THREE.MeshBasicMaterial({
+      color: opts.color || 0xff0000,
+      transparent: true,
+      opacity: opts.opacity !== undefined ? opts.opacity : 0.9,
+      blending: opts.blending !== undefined ? opts.blending : THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const p = new THREE.Mesh(geo, mat);
+    p.scale.setScalar((opts.size || 0.05) * (0.5 + Math.random() * 0.9));
+    p.position.copy(opts.pos);
+    // 速度：沿 dir 为主 + 半球散布
+    const v = new THREE.Vector3();
+    if (opts.dir) v.copy(opts.dir).normalize();
+    else v.set(0, 1, 0);
+    const spread = opts.spread !== undefined ? opts.spread : 0.5;
+    v.x += (Math.random() - 0.5) * spread;
+    v.y += (Math.random() - 0.5) * spread;
+    v.z += (Math.random() - 0.5) * spread;
+    v.normalize().multiplyScalar((opts.speed || 2) * (0.4 + Math.random() * 0.8));
+    p.userData = {
+      vel: v,
+      gravity: opts.gravity !== undefined ? opts.gravity : 9.8,
+      life: opts.life || 0.5,
+      maxLife: opts.life || 0.5,
+      drag: opts.drag !== undefined ? opts.drag : 0.985,
+      flicker: opts.flicker || 0
+    };
+    Game.scene.add(p);
+    this.pool.push(p);
+    if (this.pool.length > 700) {
+      const old = this.pool.shift();
+      if (old.parent) old.parent.remove(old);
+      old.material.dispose();
+    }
+  },
+
+  update(delta) {
+    for (let i = this.pool.length - 1; i >= 0; i--) {
+      const p = this.pool[i];
+      const u = p.userData;
+      u.life -= delta;
+      if (u.life <= 0 || !p.parent) {
+        if (p.parent) p.parent.remove(p);
+        p.material.dispose();
+        this.pool.splice(i, 1);
+        continue;
+      }
+      u.vel.y -= u.gravity * delta;
+      u.vel.multiplyScalar(Math.pow(u.drag, delta * 60));
+      p.position.addScaledVector(u.vel, delta);
+      const ratio = u.life / u.maxLife;
+      p.material.opacity = Math.max(0, ratio);
+      if (u.flicker) p.material.opacity *= 0.5 + Math.random() * 0.5;
+      // 落地反弹
+      if (p.position.y < 0.02 && u.vel.y < 0) {
+        p.position.y = 0.02;
+        u.vel.y *= -0.35;
+        u.vel.x *= 0.6; u.vel.z *= 0.6;
+      }
+    }
   }
 };
 
@@ -11991,7 +12290,24 @@ class Monster {
       });
       group.add(model);
       this._gltfModel = model;
-      // 爆头判定：不设 headMesh，走 update 里的「命中点高度 > headHeight」兜底
+
+      // ===== 隐形碰撞体（修复 SkinnedMesh 射线检测距离错误，使子弹能命中骨骼怪物）=====
+      const bw = Math.max(0.2, sz.x * sc);
+      const bh = targetH;
+      const bd = Math.max(0.2, sz.z * sc);
+      const hh = Math.max(0.18, bh * 0.2); // 头部高度（约总高 20%）
+      const bodyBox = new THREE.Mesh(new THREE.BoxGeometry(bw, bh - hh, bd), new THREE.MeshBasicMaterial());
+      bodyBox.position.set(0, (bh - hh) / 2, 0);
+      bodyBox.visible = false;
+      bodyBox.userData.hitbox = true;
+      group.add(bodyBox);
+      this.hitbox = bodyBox;
+      const headBox = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.16, bw * 0.7), hh, Math.max(0.16, bd * 0.7)), new THREE.MeshBasicMaterial());
+      headBox.position.set(0, bh - hh / 2, 0);
+      headBox.visible = false;
+      headBox.userData.hitbox = true;
+      group.add(headBox);
+      this.headMesh = headBox;
 
       // 骨骼动画系统
       if (gltf.animations && gltf.animations.length && THREE.AnimationMixer) {
@@ -13480,15 +13796,35 @@ function initGame() {
   document.body.appendChild(Game.renderer.domElement);
   Game.renderer.domElement.id = 'gameCanvas';
 
-  // Post-processing: Bloom for cinematic glow
+  // Post-processing: SSAO(环境光遮蔽) + Bloom(泛光) + SMAA(抗锯齿) —— 写实化管线
   Game.composer = new THREE.EffectComposer(Game.renderer);
   Game.composer.addPass(new THREE.RenderPass(Game.scene, Game.camera));
+
+  // SSAO 环境光遮蔽：增强几何体接触阴影，消除"漂浮感"
+  try {
+    if (typeof THREE.SSAOPass !== 'undefined') {
+      const ssaoPass = new THREE.SSAOPass(Game.scene, Game.camera, window.innerWidth, window.innerHeight);
+      ssaoPass.kernelRadius = 8;
+      ssaoPass.minDistance = 0.005;
+      ssaoPass.maxDistance = 0.1;
+      Game.composer.addPass(ssaoPass);
+      Game.ssaoPass = ssaoPass;
+    }
+  } catch (e) { /* SSAO 不可用时跳过 */ }
+
   const bloomPass = new THREE.UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
     0.6, 0.4, 0.85
   );
   Game.composer.addPass(bloomPass);
   Game.bloomPass = bloomPass;
+
+  // SMAA 抗锯齿（若 SSAO 已启用则叠加在最后）
+  try {
+    if (typeof THREE.SMAAPass !== 'undefined') {
+      Game.composer.addPass(new THREE.SMAAPass(window.innerWidth * Game.renderer.getPixelRatio(), window.innerHeight * Game.renderer.getPixelRatio()));
+    }
+  } catch (e) { /* SMAA 不可用时跳过 */ }
 
   AudioSystem.init();
   setupInputs();
@@ -1780543,6 +1780879,9 @@ function update(delta) {
   
   // Update weapon
   weaponController.update(delta);
+  
+  // Update particles (血雾/火花/烟尘/枪口焰)
+  if (typeof FXSystem !== 'undefined') FXSystem.update(delta);
   
   // Update monsters
   for (let i = Game.monsters.length - 1; i >= 0; i--) {
