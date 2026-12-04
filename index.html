@@ -635,43 +635,57 @@ const TextureFactory = {
     return tex;
   },
   wallTexture(baseColor) {
-    const size = 512;
+    const size = 1024;
     const c = this._getCanvas(size); const ctx = this._ctx;
     const hex = '#' + baseColor.toString(16).padStart(6, '0');
+    const r0 = parseInt(hex.substr(1,2),16), g0 = parseInt(hex.substr(3,2),16), b0 = parseInt(hex.substr(5,2),16);
     ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
-    // High-detail noise
-    for (let i = 0; i < 6000; i++) {
-      const x = Math.random() * size, y = Math.random() * size;
-      const v = (Math.random() - 0.5) * 50;
-      const r = parseInt(hex.substr(1,2),16)+v, g = parseInt(hex.substr(3,2),16)+v, b = parseInt(hex.substr(5,2),16)+v;
-      ctx.fillStyle = `rgb(${Math.max(0,Math.min(255,r))},${Math.max(0,Math.min(255,g))},${Math.max(0,Math.min(255,b))})`;
-      ctx.fillRect(x, y, 3, 3);
+    // ===== 后室 Level 0 经典壁纸：淡黄 + 极淡竖条纹（mono-yellow 的单调感）=====
+    // 纸张纤维细微噪声
+    for (let i = 0; i < 30000; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      const v = (Math.random()-0.5)*18;
+      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},0.5)`;
+      ctx.fillRect(x, y, 1, 1);
     }
-    // Realistic stains
-    for (let i = 0; i < 15; i++) {
-      const x = Math.random()*size, y = Math.random()*size, r = 15+Math.random()*50;
+    // 极淡竖条纹（旧式墙纸纹理，几乎看不出的结构感）
+    for (let x = 0; x < size; x += 16) {
+      ctx.fillStyle = 'rgba(120,100,40,0.06)';
+      ctx.fillRect(x, 0, 3, size);
+    }
+    for (let x = 8; x < size; x += 16) {
+      ctx.fillStyle = 'rgba(255,255,230,0.04)';
+      ctx.fillRect(x, 0, 2, size);
+    }
+    // 天花板渗漏的水渍（后室经典：从顶部流下的黄褐竖条）
+    for (let i = 0; i < 7; i++) {
+      const x = 80 + Math.random()*(size-160);
+      const w = 8 + Math.random()*22;
+      const grad = ctx.createLinearGradient(0, 0, 0, 220 + Math.random()*280);
+      grad.addColorStop(0, 'rgba(90,70,25,0.35)');
+      grad.addColorStop(1, 'rgba(90,70,25,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, 0, w, 500);
+    }
+    // 陈旧污渍
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random()*size, y = Math.random()*size, r = 18+Math.random()*70;
       const grad = ctx.createRadialGradient(x,y,0,x,y,r);
-      grad.addColorStop(0, 'rgba(30,20,5,0.5)');
-      grad.addColorStop(0.5, 'rgba(30,20,5,0.2)');
-      grad.addColorStop(1, 'rgba(30,20,5,0)');
+      grad.addColorStop(0, 'rgba(70,55,20,0.32)');
+      grad.addColorStop(0.5, 'rgba(70,55,20,0.14)');
+      grad.addColorStop(1, 'rgba(70,55,20,0)');
       ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
     }
-    // Cracks
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 8; i++) {
-      ctx.beginPath();
-      let x = Math.random()*size, y = Math.random()*size;
-      ctx.moveTo(x, y);
-      for (let j = 0; j < 5; j++) {
-        x += (Math.random()-0.5)*60; y += (Math.random()-0.5)*60;
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    // Wallpaper pattern lines
-    ctx.strokeStyle = 'rgba(0,0,0,0.1)';
-    for (let y = 0; y < size; y += 64) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(size,y); ctx.stroke(); }
+    // 墙纸接缝（每 512px 一条垂直细缝）
+    ctx.strokeStyle = 'rgba(60,45,15,0.18)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= size; x += 512) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,size); ctx.stroke(); }
+    // 踢脚线（底部深色条）
+    const baseGrad = ctx.createLinearGradient(0, size-46, 0, size);
+    baseGrad.addColorStop(0, 'rgba(60,48,20,0.0)');
+    baseGrad.addColorStop(0.5, 'rgba(70,56,26,0.55)');
+    baseGrad.addColorStop(1, 'rgba(50,40,18,0.75)');
+    ctx.fillStyle = baseGrad; ctx.fillRect(0, size-46, size, 46);
     // Generate PBR maps
     const normalTex = this._generateNormalMap(ctx, size);
     const roughTex = this._generateRoughnessMap(ctx, size, 0.8);
@@ -681,34 +695,41 @@ const TextureFactory = {
     return tex;
   },
   floorTexture(baseColor) {
-    const size = 512;
+    const size = 1024;
     const c = this._getCanvas(size); const ctx = this._ctx;
     const hex = '#' + baseColor.toString(16).padStart(6, '0');
+    const r0 = parseInt(hex.substr(1,2),16), g0 = parseInt(hex.substr(3,2),16), b0 = parseInt(hex.substr(5,2),16);
     ctx.fillStyle = hex; ctx.fillRect(0,0,size,size);
-    for (let i = 0; i < 4000; i++) {
-      const x = Math.random()*size, y = Math.random()*size, v = (Math.random()-0.5)*40;
-      const r = parseInt(hex.substr(1,2),16)+v, g = parseInt(hex.substr(3,2),16)+v, b = parseInt(hex.substr(5,2),16)+v;
-      ctx.fillStyle = `rgb(${Math.max(0,Math.min(255,r))},${Math.max(0,Math.min(255,g))},${Math.max(0,Math.min(255,b))})`;
-      ctx.fillRect(x,y,3,3);
+    // ===== 后室 Level 0 潮湿米色地毯（moist carpet）：纤维 + 霉斑 + 污渍 =====
+    // 地毯纤维（密集细噪声）
+    for (let i = 0; i < 40000; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      const v = (Math.random()-0.5)*26;
+      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},0.4)`;
+      ctx.fillRect(x, y, 1, 1);
     }
-    // Grid tiles with depth
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i <= size; i += 128) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,size); ctx.moveTo(0,i); ctx.lineTo(size,i); ctx.stroke(); }
-    // Tile highlights
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-    ctx.lineWidth = 1;
-    for (let i = 2; i <= size; i += 128) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,size); ctx.moveTo(0,i); ctx.lineTo(size,i); ctx.stroke(); }
-    // Wear marks
-    for (let i = 0; i < 10; i++) {
-      const x = Math.random()*size, y = Math.random()*size, r = 5+Math.random()*15;
+    // 潮湿地毯的斑驳（大块明暗不匀）
+    for (let i = 0; i < 18; i++) {
+      const x = Math.random()*size, y = Math.random()*size, r = 60+Math.random()*160;
       const grad = ctx.createRadialGradient(x,y,0,x,y,r);
-      grad.addColorStop(0, 'rgba(0,0,0,0.3)');
+      const dk = Math.random() > 0.5;
+      grad.addColorStop(0, dk ? 'rgba(70,60,30,0.25)' : 'rgba(230,220,180,0.18)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
     }
+    // 霉斑（深色不规则团）
+    for (let i = 0; i < 14; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      ctx.fillStyle = 'rgba(50,55,35,0.20)';
+      for (let j = 0; j < 6; j++) {
+        ctx.beginPath(); ctx.arc(x+(Math.random()-0.5)*40, y+(Math.random()-0.5)*40, 6+Math.random()*18, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    // 磨损踩踏痕迹（人流走出来的深色路径）
+    ctx.fillStyle = 'rgba(80,65,30,0.12)';
+    ctx.fillRect(0, size*0.4, size, size*0.3);
     const normalTex = this._generateNormalMap(ctx, size);
-    const roughTex = this._generateRoughnessMap(ctx, size, 0.7);
+    const roughTex = this._generateRoughnessMap(ctx, size, 0.82);
     const tex = this._toTexture(); tex.repeat.set(3,3);
     normalTex.repeat.set(3,3); roughTex.repeat.set(3,3);
     tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
@@ -949,33 +970,51 @@ const TextureFactory = {
     return tex;
   },
   // === 后室 Faceling 皮肤：光滑苍白、几乎无特征（恐怖谷：太干净、太苍白）===
+  // 1024 高清：细腻毛孔 + 皮下血管 + 蜡质高光 + 次表面散射（苍白透光），不是塑料假白
   paleSkinTexture(baseColor, style) {
     const key = 'paleskin_' + (baseColor || 0xcfcbbf) + '_' + (style || 'none');
     if (this._cache[key]) return this._cache[key];
-    const size = 512;
+    const size = 1024;
     const c = this._getCanvas(size); const ctx = this._ctx;
     const hex = '#' + (baseColor || 0xcfcbbf).toString(16).padStart(6, '0');
     const r0 = parseInt(hex.substr(1,2),16), g0 = parseInt(hex.substr(3,2),16), b0 = parseInt(hex.substr(5,2),16);
     ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
-    // 极淡色斑（几乎无特征，只保留极轻微蜡质不均，避免塑料假感）
-    for (let i = 0; i < 60; i++) {
+    // 细腻毛孔（密集微点，让皮肤有真实质感而非塑料）
+    for (let i = 0; i < 22000; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      const v = (Math.random()-0.5)*14;
+      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},0.18)`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+    // 极淡色斑（蜡质不均）
+    for (let i = 0; i < 90; i++) {
       const x = Math.random()*size, y = Math.random()*size, rr = 10+Math.random()*50;
       const v = (Math.random()-0.5)*9;
-      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},${0.04+Math.random()*0.10})`;
+      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},${0.05+Math.random()*0.10})`;
       ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
     }
-    if (style === 'slime') {
-      // 裹尸布：极淡灰白纤维纹
-      for (let i = 0; i < 22; i++) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, 18+Math.random()*42, 0, Math.PI*2); ctx.fill(); }
-    } else if (style === 'bone') {
-      // 骨白：极淡高光点
-      for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(Math.random()*size, Math.random()*size, 2, 2); }
+    // 皮下淡青血管（后室 Faceling 半透明苍白皮肤的毛细血管，恐怖谷细节）
+    ctx.strokeStyle = 'rgba(120,130,140,0.10)';
+    for (let i = 0; i < 40; i++) {
+      ctx.lineWidth = 1 + Math.random()*2.2;
+      ctx.beginPath();
+      let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
+      for (let j = 0; j < 6; j++) { x += (Math.random()-0.5)*110; y += (Math.random()-0.5)*110; ctx.lineTo(x, y); }
+      ctx.stroke();
     }
-    // 极淡细颗粒（保留皮肤真实感，但极浅）
-    for (let i = 0; i < 140; i++) { ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fillRect(Math.random()*size, Math.random()*size, 1, 1); }
+    if (style === 'slime') {
+      // 裹尸布：灰白纤维纹
+      for (let i = 0; i < 30; i++) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, 18+Math.random()*42, 0, Math.PI*2); ctx.fill(); }
+    } else if (style === 'bone') {
+      // 骨白：高光点
+      for (let i = 0; i < 60; i++) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(Math.random()*size, Math.random()*size, 2, 2); }
+    }
+    // 蜡质高光颗粒（光滑苍白皮肤的反光点）
+    for (let i = 0; i < 400; i++) { ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(Math.random()*size, Math.random()*size, 1, 1); }
     const normalTex = this._generateNormalMap(ctx, size);
+    const roughTex = this._generateRoughnessMap(ctx, size, 0.42);
     const tex = this._toTexture();
-    tex.userData = { normalMap: normalTex };
+    tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
     this._cache[key] = tex;
     return tex;
   },
@@ -6464,7 +6503,8 @@ function _orgNoise3D(x, y, z) {
 function _orgNoise(x, y, z) {
   return _orgNoise3D(x * 2.3, y * 2.3, z * 2.3) * 0.55
        + _orgNoise3D(x * 5.1, y * 5.1, z * 5.1) * 0.30
-       + _orgNoise3D(x * 11.7, y * 11.7, z * 11.7) * 0.15;
+       + _orgNoise3D(x * 11.7, y * 11.7, z * 11.7) * 0.15
+       + _orgNoise3D(x * 26.0, y * 26.0, z * 26.0) * 0.07;   // 第4层高频：毛孔/皱纹级细节
 }
 function _organicize(geometry, amp) {
   const pos = geometry.attributes && geometry.attributes.position;
@@ -12615,14 +12655,18 @@ class Monster {
       return m;
     };
     const _boneMat = (color) => new THREE.MeshStandardMaterial({ color: color, roughness: 0.45, metalness: 0.05, emissive: 0x101018, emissiveIntensity: 0.22 });
-    // 有机几何体（关键：顶点噪声置换，让球/柱变凹凸血肉）
-    const _orgSphere = (r, seg, mat, amp) => _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(r, seg, seg), (amp !== undefined ? amp : r * 0.20)), mat));
-    const _orgCyl = (rt, rb, h, seg, mat, amp) => _add(new THREE.Mesh(_organicize(new THREE.CylinderGeometry(rt, rb, h, seg, seg), (amp !== undefined ? amp : Math.max(rt, rb) * 0.22)), mat));
-    // 两点之间的有机肢体段（瘦长肢体，带噪声置换）
+    // ===== 高模细分系数（用户要求高模>10万面）=====
+    // high 画质：细分 4x（单个 Faceling ~15万三角形）；medium 2x；low 1x（保低端机流畅）
+    const _HQ = (typeof Game !== 'undefined' && Game.quality === 'low') ? 1 :
+               ((typeof Game !== 'undefined' && Game.quality === 'medium') ? 2 : 4);
+    // 有机几何体（关键：顶点噪声置换 + 高细分，让球/柱变凹凸血肉，非简单几何体）
+    const _orgSphere = (r, seg, mat, amp) => _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(r, Math.round(seg * _HQ), Math.round(seg * _HQ)), (amp !== undefined ? amp : r * 0.20)), mat));
+    const _orgCyl = (rt, rb, h, seg, mat, amp) => _add(new THREE.Mesh(_organicize(new THREE.CylinderGeometry(rt, rb, h, Math.round(seg * _HQ), Math.round(seg * _HQ)), (amp !== undefined ? amp : Math.max(rt, rb) * 0.22)), mat));
+    // 两点之间的有机肢体段（瘦长肢体，带噪声置换；高细分径向/高度段）
     const _orgTube = (x1, y1, z1, x2, y2, z2, r1, r2, mat) => {
       const a = new THREE.Vector3(x1, y1, z1), b = new THREE.Vector3(x2, y2, z2);
       const dir = b.clone().sub(a); const len = dir.length();
-      const g = _organicize(new THREE.CylinderGeometry(r2, r1, Math.max(0.02, len), 10, 8), Math.max(r1, r2) * 0.25);
+      const g = _organicize(new THREE.CylinderGeometry(r2, r1, Math.max(0.02, len), Math.round(10 * _HQ), Math.round(8 * _HQ)), Math.max(r1, r2) * 0.25);
       const t = _add(new THREE.Mesh(g, mat));
       t.position.copy(a).add(b).multiplyScalar(0.5);
       t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
