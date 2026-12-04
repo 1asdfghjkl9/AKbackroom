@@ -251,6 +251,58 @@ canvas{display:block}
 </head>
 <body>
 
+<!-- ===== 首屏加载覆盖层（商用标准：缩短白屏感知，独立 id 避免与关卡 loadingOverlay 冲突）===== -->
+<div id="bootOverlay" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:'Segoe UI','Microsoft YaHei',Arial,sans-serif;">
+  <div style="font-size:28px;font-weight:bold;letter-spacing:5px;color:#c0392b;margin-bottom:6px;">AK BACKROOM</div>
+  <div style="font-size:12px;color:#777;letter-spacing:2px;margin-bottom:18px;">加载中 LOADING</div>
+  <div style="width:300px;height:4px;background:#1a1a1a;border-radius:2px;overflow:hidden;">
+    <div id="bootBar" style="height:100%;width:0%;background:linear-gradient(90deg,#c0392b,#e74c3c);transition:width 0.25s;border-radius:2px;"></div>
+  </div>
+  <div id="bootTip" style="margin-top:12px;font-size:11px;color:#555;"></div>
+</div>
+
+<script>
+// ===== 错误上报埋点（商用标准：线上崩溃可追溯，静默采集不打断游戏）=====
+(function () {
+  var reports = [];
+  var MAX = 50;
+  function push(kind, msg, src, line, col, stack) {
+    if (reports.length >= MAX) reports.shift();
+    reports.push({ t: Date.now(), kind: kind, msg: String(msg || '').slice(0, 300), src: src || '', line: line || 0, col: col || 0, stack: (stack || '').slice(0, 500) });
+    try { console.warn('[AK报错]', kind, msg, src, line); } catch (e) {}
+    // 预留远端上报接口：接入统计服务后取消注释
+    // if (navigator.sendBeacon) navigator.sendBeacon('/api/err', JSON.stringify(reports[reports.length - 1]));
+  }
+  window.__akErrors = reports;
+  window.__akReportError = push;
+  window.onerror = function (msg, src, line, col, error) {
+    push('onerror', msg, src, line, col, error && error.stack);
+    return false; // 不阻断默认行为
+  };
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    push('unhandledrejection', (r && r.message) || r, '', 0, 0, r && r.stack);
+  });
+  window.addEventListener('error', function (e) {
+    // 资源加载错误（script/img/link）单独记录
+    if (e && e.target && e.target !== window && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'IMG' || e.target.tagName === 'LINK')) {
+      push('resource', (e.target.src || e.target.href || e.target.tagName), '', 0, 0, '');
+    }
+  }, true);
+  // 加载进度提示
+  window.__setLoadTip = function (t, pct) {
+    var bar = document.getElementById('bootBar');
+    var tip = document.getElementById('bootTip');
+    if (tip) tip.textContent = t || '';
+    if (bar && typeof pct === 'number') bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  };
+  window.__hideLoading = function () {
+    var ov = document.getElementById('bootOverlay');
+    if (ov) { ov.style.transition = 'opacity 0.4s'; ov.style.opacity = '0'; setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 450); }
+  };
+})();
+</script>
+
 <div id="hud">
   <div id="damageVignette"></div>
   <div id="scopeOverlay"></div>
@@ -6039,7 +6091,9 @@ const weaponController = {
       this.muzzleFlash2.scale.setScalar(0.6 + Math.random() * 0.8);
     }
     if (this.muzzleLight) {
-      this.muzzleLight.intensity = 2.2 + Math.random() * 1.5;
+      // 低档：关闭枪口点光源（动态光照最耗性能），保留闪光 mesh 保证反馈
+      const q = (typeof Game !== 'undefined' && Game.quality) ? Game.quality : 'high';
+      this.muzzleLight.intensity = (q === 'low') ? 0 : (2.2 + Math.random() * 1.5);
     }
   },
 
@@ -6147,13 +6201,23 @@ const FXSystem = {
   pool: [],
   _geoCache: {},
 
+  // 商用标准：粒子池上限按画质分级动态调整（低端机大幅降低 fill-rate 负担）
+  _maxPool() {
+    const q = (typeof Game !== 'undefined' && Game.quality) ? Game.quality : 'high';
+    return q === 'low' ? 150 : (q === 'medium' ? 400 : 700);
+  },
+
   _getGeo(key, makeFn) {
     if (!this._geoCache[key]) this._geoCache[key] = makeFn();
     return this._geoCache[key];
   },
 
   burst(opts) {
-    const count = opts.count || 8;
+    let count = opts.count || 8;
+    // 低/中档减少单次爆发粒子数（低端机保帧率）
+    const q = (typeof Game !== 'undefined' && Game.quality) ? Game.quality : 'high';
+    if (q === 'low') count = Math.max(2, Math.round(count * 0.5));
+    else if (q === 'medium') count = Math.max(3, Math.round(count * 0.75));
     for (let i = 0; i < count; i++) this._spawn(opts);
   },
 
@@ -6189,7 +6253,7 @@ const FXSystem = {
     };
     Game.scene.add(p);
     this.pool.push(p);
-    if (this.pool.length > 700) {
+    if (this.pool.length > this._maxPool()) {
       const old = this.pool.shift();
       if (old.parent) old.parent.remove(old);
       old.material.dispose();
@@ -6287,6 +6351,62 @@ function _pickClip(clips, keys) {
     for (const c of clips) if (baseName(c).indexOf(key) >= 0) return c;
   }
   return null;
+}
+
+// ===== 恐怖化：把可爱卡通 GLB 模型压成暗色剪影 + 自发光眼睛（Silhouette 恐怖风）=====
+// 原理：① 整体去饱和压暗到 15~27% 亮度；② 加暗红自发光让轮廓在黑暗中若隐若现；
+//       ③ 头部加两个自发光眼睛球（depthTest=false 保证任何角度穿透可见）+ 眼周点光源；
+//       ④ 身体加暗红光晕点光源，营造血肉压迫感。
+function _horrorizeGLTFModel(model, def) {
+  const eyeColor = def.eyeColor || 0xff2200;
+  const eyeC = new THREE.Color(eyeColor);
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m) continue;
+      if (m.roughness !== undefined) m.roughness = 0.85;
+      if (m.metalness !== undefined) m.metalness = 0.05;
+      if (m.color && m.color.isColor) {
+        const r = m.color.r, g = m.color.g, b = m.color.b;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const f = 0.15 + lum * 0.12;   // 亮度越高压得越狠，整体落在暗色区间
+        m.color.setRGB(r * f, g * f, b * f);
+      }
+      // 暗红自发光：轮廓在黑暗中若有若无
+      if (m.emissive !== undefined) {
+        if (!m.emissive) m.emissive = new THREE.Color();
+        if (m.emissive.isColor) m.emissive.setRGB(0.10, 0.015, 0.02);
+        if (m.emissiveIntensity !== undefined) m.emissiveIntensity = 0.9;
+      }
+    }
+  });
+
+  // 发光眼睛 + 光晕
+  const box = new THREE.Box3().setFromObject(model);
+  const sz = box.getSize(new THREE.Vector3());
+  const bw = Math.max(0.2, sz.x), bd = Math.max(0.2, sz.z), H = Math.max(0.5, sz.y);
+  const ey = H * 0.78;                    // 眼睛高度（略低于爆头线，视觉居中）
+  const ex = Math.max(0.05, bw * 0.16);   // 眼睛水平偏移
+  const ez = Math.max(0.02, bd * 0.32);   // 眼睛前突
+  const er = Math.max(0.02, bw * 0.05);   // 眼睛半径
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: eyeC, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0 });
+  eyeMat.depthTest = false;               // 穿透可见：黑暗中眼睛永远发光
+  const makeEye = (sx) => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(er, 12, 12), eyeMat);
+    e.position.set(ex * sx, ey, ez);
+    model.add(e);
+    const l = new THREE.PointLight(eyeC, 0.9, Math.max(2, bw * 3));
+    l.position.set(ex * sx, ey, ez * 1.5);
+    model.add(l);
+  };
+  makeEye(-1); makeEye(1);
+
+  // 身体暗红光晕：营造血肉压迫感
+  const aura = new THREE.PointLight(0x550000, 0.45, Math.max(3, bw * 4));
+  aura.position.set(0, H * 0.5, 0);
+  model.add(aura);
 }
 
 // ---------- MONSTER CLASS ----------
@@ -12320,9 +12440,8 @@ class Monster {
       model.position.z -= ctr.z * sc;
       model.position.y -= box.min.y * sc;
 
-      model.traverse(o => {
-        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
-      });
+      // ===== 恐怖化：可爱卡通 GLB 模型 → 暗色剪影 + 自发光眼睛（Silhouette 恐怖风）=====
+      _horrorizeGLTFModel(model, def);
       group.add(model);
       this._gltfModel = model;
 
@@ -13896,6 +14015,10 @@ function initGame() {
   gameClock = new THREE.Clock();
   gameRunning = true;
   animate();
+
+  // 隐藏加载覆盖层（商用标准：引擎初始化完成即隐藏，不依赖 window load 事件）
+  try { if (window.__setLoadTip) window.__setLoadTip('完成', 100); } catch (e) {}
+  try { if (window.__hideLoading) window.__hideLoading(); } catch (e) {}
 }
 
 function setupInputs() {
@@ -1780922,6 +1781045,15 @@ function animate() {
       Game.renderer.render(Game.scene, Game.camera);
     }
   }
+
+  // 内存/性能监控（每 60 帧采样一次；?debug=1 或按 F3 开启）
+  if (window.__akDebug) {
+    window.__akFpsFrames = (window.__akFpsFrames || 0) + 1;
+    window.__akFrameTick = (window.__akFrameTick || 0) + 1;
+    if (window.__akFrameTick % 60 === 0 && Game.renderer && Game.renderer.info) {
+      try { window.__akDebugPaint(Game.renderer.info, window.__akFpsFrames); } catch (e) {}
+    }
+  }
 }
 
 function update(delta) {
@@ -1781991,7 +1782123,12 @@ update = function(delta) {
 
 // Start
 window.addEventListener('load', () => {
+  try { window.__setLoadTip && window.__setLoadTip('初始化引擎...', 55); } catch (e) {}
   initGame();
+  try {
+    window.__setLoadTip && window.__setLoadTip('完成', 100);
+    window.__hideLoading && window.__hideLoading();
+  } catch (e) {}
 });
 
 
@@ -1782788,6 +1782925,50 @@ document.querySelectorAll('.codexTab').forEach(function(tab) {
     UIEnhanceV2.populateCodex(this.dataset.tab);
   });
 });
+</script>
+
+<!-- ===== 内存/性能监控面板（商用标准：显存/绘制调用实时可见，?debug=1 或 F3 开启）===== -->
+<div id="akDebugPanel" style="display:none;position:fixed;top:10px;right:10px;z-index:9000;background:rgba(0,0,0,0.78);color:#0f0;font:11px/1.6 'Consolas',Menlo,monospace;padding:8px 12px;border-radius:6px;border:1px solid rgba(0,255,0,0.3);pointer-events:none;white-space:pre;backdrop-filter:blur(3px);"></div>
+<script>
+(function () {
+  var panel = document.getElementById('akDebugPanel');
+  window.__akDebug = false;
+  window.__akFrameTick = 0;
+  window.__akFpsFrames = 0;
+  window.__akLastPaint = 0;
+  window.__akDebugPaint = function (info, frames) {
+    if (!panel) return;
+    var now = performance.now();
+    var dt = now - (window.__akLastPaint || now);
+    window.__akLastPaint = now;
+    var fps = dt > 0 ? Math.round(frames * 1000 / dt) : 0;
+    window.__akFpsFrames = 0;
+    var r = info.render || {};
+    var mem = info.memory || {};
+    var monsters = (window.Game && Game.monsters) ? Game.monsters.length : 0;
+    var pool = (typeof FXSystem !== 'undefined' && FXSystem.pool) ? FXSystem.pool.length : 0;
+    panel.textContent =
+      'FPS ' + fps +
+      ' | 绘制调用 ' + (r.calls || 0) +
+      ' | 三角面 ' + (r.triangles || 0) +
+      '\n几何体 ' + (r.geometries || 0) +
+      ' | 纹理 ' + (r.textures || 0) +
+      ' | 显存几何 ' + (mem.geometries || 0) +
+      ' | 显存纹理 ' + (mem.textures || 0) +
+      '\n质量 ' + (Game.quality || '?') +
+      ' | 怪物 ' + monsters +
+      ' | 粒子 ' + pool;
+  };
+  function toggle() {
+    window.__akDebug = !window.__akDebug;
+    panel.style.display = window.__akDebug ? 'block' : 'none';
+  }
+  window.__akToggleDebug = toggle;
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'F3') { e.preventDefault(); toggle(); }
+  });
+  try { if (/[?&]debug=1/.test(location.search)) toggle(); } catch (e) {}
+})();
 </script>
 
 </body>
