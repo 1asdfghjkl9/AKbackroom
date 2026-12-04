@@ -502,7 +502,7 @@ const Game = {
 
 // ---------- CONFIG ----------
 const CONFIG = {
-  fov: 75, near: 0.1, far: 200, fogDensity: 0.025,
+  fov: 75, near: 0.1, far: 200, fogDensity: 0.05,
   playerHeight: 1.7, playerRadius: 0.35, walkSpeed: 5, sprintSpeed: 8, crouchSpeed: 2.5,
   jumpForce: 6, gravity: 20, mouseSensitivity: 0.002,
   levels: [
@@ -1474,7 +1474,7 @@ const MapGenerator = {
     for (let room of rooms) {
       this._addRoomWalls(room, walls);
       // Room light
-      const flicker = Math.random() < 0.3;
+      const flicker = Math.random() < 0.6;
       lights.push({
         position: new THREE.Vector3(room.x, 2.7, room.z),
         color: cfg.lightColor, intensity: 0.8, flicker, flickerTimer: Math.random() * 5,
@@ -6446,6 +6446,34 @@ function _organicize(geometry, amp) {
   pos.needsUpdate = true;
   geometry.computeVertexNormals();
   return geometry;
+}
+
+// 发光光晕纹理缓存：恐怖怪物眼睛在黑暗/雾中的柔和光晕（始终面向相机的 Sprite）
+// 关键：远处怪物身体被雾吞没时，只有这团血红光晕穿透——"黑暗中一对红眼若隐若现"
+const _glowHaloCache = {};
+function _makeGlowHaloSprite(color, size) {
+  const key = 'c' + Math.round(color * 1000) + 's' + Math.round(size * 100);
+  let tex = _glowHaloCache[key];
+  if (!tex) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    const col = new THREE.Color(color);
+    const r = Math.round(col.r * 255), g = Math.round(col.g * 255), b = Math.round(col.b * 255);
+    const grd = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+    grd.addColorStop(0, `rgba(${r},${g},${b},0.95)`);
+    grd.addColorStop(0.25, `rgba(${r},${g},${b},0.55)`);
+    grd.addColorStop(0.6, `rgba(${r},${g},${b},0.18)`);
+    grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, 128, 128);
+    tex = new THREE.CanvasTexture(c);
+    _glowHaloCache[key] = tex;
+  }
+  const mat = new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, fog: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(size, size, 1);
+  sp.raycast = function () {}; // 光晕不参与射线检测（避免 Raycaster.camera 报错 + 挡子弹判定）
+  return sp;
 }
 
 // ---------- MONSTER CLASS ----------
@@ -12574,10 +12602,15 @@ class Monster {
       const m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(color), emissiveIntensity: intensity || 3.2, roughness: 0.15, metalness: 0 });
       m.depthTest = false;
       m.depthWrite = false;
+      m.fog = false; // 穿透雾：黑暗中远处一对红眼若隐若现，怪物从雾里浮现时眼睛先被看见
       const e = _add(new THREE.Mesh(new THREE.SphereGeometry(r, 16, 16), m));
       e.position.set(x, y, z);
       // 点光源映出周围血肉红光（强度克制，避免红通道溢出成白色灯泡）
       const l = new THREE.PointLight(color, 0.9, 6); l.position.set(x, y, z); group.add(l);
+      // 发光光晕 Sprite：远处雾中仍可见的一团血红，恐怖感关键
+      const halo = _makeGlowHaloSprite(color, Math.max(0.3, r * 9));
+      halo.position.set(x, y, z);
+      group.add(halo);
       return e;
     };
     // 纯黑空洞（无光，营造深不见底的眼窝/胸腔）
@@ -12617,6 +12650,7 @@ class Monster {
       _glow(eyeC, 0.055, -0.06, 1.72, 0.15, 3.2); _glow(eyeC, 0.055, 0.06, 1.72, 0.15, 3.2);
       const tearMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(eyeC), emissiveIntensity: 2.8, roughness: 0.2, metalness: 0 });
       tearMat.depthTest = false;
+      tearMat.fog = false; // 血泪穿透雾
       for (let i = 0; i < 3; i++) {
         _orgTube(-0.06, 1.70 - i * 0.07, 0.15, -0.07 + i * 0.012, 1.58 - i * 0.09, 0.16, 0.016, 0.013, tearMat);
         _orgTube(0.06, 1.70 - i * 0.07, 0.15, 0.07 - i * 0.012, 1.58 - i * 0.09, 0.16, 0.016, 0.013, tearMat);
@@ -12857,6 +12891,14 @@ class Monster {
             if (this._headRef) {
               this._headRef.rotation.z = jerk * 0.5 + Math.sin(tt * 6) * 0.06;
               this._headRef.rotation.x = Math.sin(tt * 4.3) * 0.08;
+              // 头部追踪玩家：眼睛始终盯着你（身体不动时头也扭过来，恐怖核心）
+              if (dist < 15 && playerPos) {
+                const _dx = playerPos.x - this.position.x;
+                const _dz = playerPos.z - this.position.z;
+                const targetYaw = Math.atan2(_dx, _dz) - this.mesh.rotation.y;
+                const curYaw = this._headRef.rotation.y || 0;
+                this._headRef.rotation.y = curYaw + (targetYaw - curYaw) * 0.08;
+              }
             }
             // 身体不规则颤抖（叠加在呼吸之上）
             this.mesh.rotation.z += (Math.random() - 0.5) * 0.012;
@@ -13751,14 +13793,36 @@ const horrorSystem = {
       }
     }
 
-    // Heartbeat when SAN is low
-    if (san < 50) {
+    // 计算最近活怪距离（供心跳 + 灯光氛围共用）
+    const _pp = Game.camera ? Game.camera.position : null;
+    let _nearestMonsterDist = 1e9;
+    if (_pp) {
+      for (const m of Game.monsters) {
+        if (m.state === 'dead' || !m.position) continue;
+        const d = m.position.distanceTo(_pp);
+        if (d < _nearestMonsterDist) _nearestMonsterDist = d;
+      }
+    }
+    // Heartbeat：低 SAN 或怪物逼近时触发，距离越近越急促越响（压迫感核心）
+    const _nearDist = _nearestMonsterDist;
+    const _threat = (san < 50) || (_nearDist < 8);
+    if (_threat) {
       this.heartbeatTimer += delta;
-      const interval = san < 20 ? 0.4 : san < 40 ? 0.7 : 1.2;
+      // 越接近怪物/越低 SAN → 心跳越快越响
+      let interval = 1.4, vol = 0.08;
+      if (_nearDist < 8) {
+        interval = 0.9 - (_nearDist / 8) * 0.55; // 8m→0.9s, 0m→0.35s
+        vol = 0.12 + (1 - _nearDist / 8) * 0.28; // 越近越响
+      }
+      if (san < 50) {
+        const si = san < 20 ? 0.4 : san < 40 ? 0.7 : 1.2;
+        if (si < interval) interval = si;
+        vol = Math.max(vol, 0.12 + (50 - san) / 50 * 0.2);
+      }
       if (this.heartbeatTimer > interval) {
         this.heartbeatTimer = 0;
-        AudioSystem._tone(60, 0.1, 'sine', 0.1);
-        setTimeout(() => AudioSystem._tone(50, 0.1, 'sine', 0.1), 150);
+        AudioSystem._tone(60, 0.1, 'sine', vol);
+        setTimeout(() => AudioSystem._tone(50, 0.1, 'sine', vol * 0.9), 150);
       }
     }
 
@@ -13781,15 +13845,34 @@ const horrorSystem = {
       }
     }
 
-    // Update flickering lights
+    // Update flickering lights（增强恐怖氛围：不规则频闪 + 随机断电数秒 + 怪物靠近熄灯）
     for (let lt of Game.lights) {
+      const baseI = lt.data.intensity;
+      // 怪物靠近：8m 内所有灯变暗并剧烈闪烁（jumpscare 前兆——灯先灭，怪物后至）
+      let proximity = 1;
+      if (_nearestMonsterDist < 8) {
+        proximity = Math.max(0.12, _nearestMonsterDist / 8);
+        if (Math.random() < (1 - _nearestMonsterDist / 8) * 0.05) proximity = 0.04;
+      }
       if (lt.data.flicker) {
         lt.data.flickerTimer += delta;
-        if (lt.data.flickerTimer > 0.1 + Math.random() * 0.5) {
+        if (lt.data.flickerTimer > 0.05 + Math.random() * 0.4) {
           lt.data.flickerTimer = 0;
-          lt.light.intensity = lt.data.intensity * (Math.random() < 0.3 ? 0.1 : 1);
-          if (Math.random() < 0.1) AudioSystem._noise(0.05, 0.03, 2000); // electrical buzz
+          // 随机整段断电（数秒漆黑）
+          if (Math.random() < 0.02) {
+            lt.data._blackout = 1.2 + Math.random() * 2.8;
+            AudioSystem._noise(0.15, 0.05, 2000); // 断电嗡声
+          }
+          lt.light.intensity = baseI * (Math.random() < 0.4 ? 0.05 : 1) * proximity;
+          if (Math.random() < 0.12) AudioSystem._noise(0.05, 0.03, 2000); // electrical buzz
         }
+        if (lt.data._blackout > 0) {
+          lt.data._blackout -= delta;
+          lt.light.intensity = baseI * 0.02;
+          if (lt.data._blackout <= 0) lt.light.intensity = baseI;
+        }
+      } else if (proximity < 0.9) {
+        lt.light.intensity = baseI * proximity;
       }
     }
 
