@@ -948,6 +948,37 @@ const TextureFactory = {
     this._cache[key] = tex;
     return tex;
   },
+  // === 后室 Faceling 皮肤：光滑苍白、几乎无特征（恐怖谷：太干净、太苍白）===
+  paleSkinTexture(baseColor, style) {
+    const key = 'paleskin_' + (baseColor || 0xcfcbbf) + '_' + (style || 'none');
+    if (this._cache[key]) return this._cache[key];
+    const size = 512;
+    const c = this._getCanvas(size); const ctx = this._ctx;
+    const hex = '#' + (baseColor || 0xcfcbbf).toString(16).padStart(6, '0');
+    const r0 = parseInt(hex.substr(1,2),16), g0 = parseInt(hex.substr(3,2),16), b0 = parseInt(hex.substr(5,2),16);
+    ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
+    // 极淡色斑（几乎无特征，只保留极轻微蜡质不均，避免塑料假感）
+    for (let i = 0; i < 60; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 10+Math.random()*50;
+      const v = (Math.random()-0.5)*9;
+      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},${0.04+Math.random()*0.10})`;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
+    }
+    if (style === 'slime') {
+      // 裹尸布：极淡灰白纤维纹
+      for (let i = 0; i < 22; i++) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, 18+Math.random()*42, 0, Math.PI*2); ctx.fill(); }
+    } else if (style === 'bone') {
+      // 骨白：极淡高光点
+      for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(Math.random()*size, Math.random()*size, 2, 2); }
+    }
+    // 极淡细颗粒（保留皮肤真实感，但极浅）
+    for (let i = 0; i < 140; i++) { ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fillRect(Math.random()*size, Math.random()*size, 1, 1); }
+    const normalTex = this._generateNormalMap(ctx, size);
+    const tex = this._toTexture();
+    tex.userData = { normalMap: normalTex };
+    this._cache[key] = tex;
+    return tex;
+  },
   monsterEmissiveTexture(baseColor, glowColor) {
     const size = 256;
     const c = this._getCanvas(size); const ctx = this._ctx;
@@ -6307,14 +6338,14 @@ const MONSTER_TYPES = {
   // ===== 新增15种怪物 =====
   crawler: { type:'crawler', name:'爬行者', health:60, speed:5, damage:10, attackRange:1.2, detectRange:18, attackCooldown:0.8, expReward:18, coinReward:4, color:0x2a1a0a, size:0.6, eyeColor:0xff3300, behavior:'chase', headHeight:0.3 },
   mimic: { type:'mimic', name:'模仿者', health:180, speed:4, damage:25, attackRange:1.8, detectRange:20, attackCooldown:1.3, expReward:45, coinReward:12, color:0x4a4a5a, size:1.0, eyeColor:0xaa00ff, behavior:'ambush', headHeight:1.5 },
-  weeper: { type:'weeper', name:'哭泣者', health:90, speed:3, damage:18, attackRange:1.5, detectRange:16, attackCooldown:1.2, expReward:22, coinReward:6, color:0x3a3a4a, size:0.9, eyeColor:0xff2200, behavior:'chase', headHeight:1.4 },
-  hollow: { type:'hollow', name:'空心人', health:120, speed:3.5, damage:20, attackRange:1.8, detectRange:22, attackCooldown:1.4, expReward:30, coinReward:9, color:0x8899aa, size:1.0, eyeColor:0xff3300, behavior:'teleport', headHeight:1.5 },
+  weeper: { type:'weeper', name:'哭泣者', health:90, speed:3, damage:18, attackRange:1.5, detectRange:16, attackCooldown:1.2, expReward:22, coinReward:6, color:0x9a9a92, size:0.9, eyeColor:0x8899aa, behavior:'chase', headHeight:1.4 },
+  hollow: { type:'hollow', name:'空心人', health:120, speed:3.5, damage:20, attackRange:1.8, detectRange:22, attackCooldown:1.4, expReward:30, coinReward:9, color:0xc8c8c0, size:1.0, eyeColor:0x99aacc, behavior:'teleport', headHeight:1.5 },
   glitch: { type:'glitch', name:'故障体', health:100, speed:5, damage:15, attackRange:1.5, detectRange:20, attackCooldown:0.6, expReward:28, coinReward:7, color:0x00ff88, size:0.8, eyeColor:0xff00ff, behavior:'teleport', headHeight:1.0 },
-  wraith: { type:'wraith', name:'幽魂', health:70, speed:4, damage:12, attackRange:2.0, detectRange:25, attackCooldown:1.0, expReward:25, coinReward:6, color:0x1a1a2a, size:0.9, eyeColor:0xcc1100, behavior:'teleport', headHeight:1.6 },
-  brute: { type:'brute', name:'蛮力者', health:350, speed:3, damage:45, attackRange:2.5, detectRange:15, attackCooldown:2.0, expReward:60, coinReward:20, color:0x4a2a1a, size:1.4, eyeColor:0xff4400, behavior:'chase', headHeight:2.0 },
+  wraith: { type:'wraith', name:'幽魂', health:70, speed:4, damage:12, attackRange:2.0, detectRange:25, attackCooldown:1.0, expReward:25, coinReward:6, color:0x9a9a9a, size:0.9, eyeColor:0x7788aa, behavior:'teleport', headHeight:1.6 },
+  brute: { type:'brute', name:'蛮力者', health:350, speed:3, damage:45, attackRange:2.5, detectRange:15, attackCooldown:2.0, expReward:60, coinReward:20, color:0x5a5548, size:1.4, eyeColor:0xff7733, behavior:'chase', headHeight:2.0 },
   siren: { type:'siren', name:'塞壬', health:130, speed:3.5, damage:18, attackRange:2.0, detectRange:25, attackCooldown:1.2, expReward:35, coinReward:10, color:0x2a5a6a, size:1.0, eyeColor:0x00ffaa, behavior:'lure', headHeight:1.5 },
   doll: { type:'doll', name:'人偶', health:80, speed:4, damage:15, attackRange:1.5, detectRange:18, attackCooldown:1.0, expReward:20, coinReward:5, color:0xe8d8c8, size:0.7, eyeColor:0x220000, behavior:'ambush', headHeight:1.0 },
-  shadow: { type:'shadow', name:'暗影', health:60, speed:6, damage:12, attackRange:1.5, detectRange:22, attackCooldown:0.8, expReward:22, coinReward:5, color:0x020202, size:1.0, eyeColor:0x330033, behavior:'teleport', headHeight:1.6 },
+  shadow: { type:'shadow', name:'暗影', health:60, speed:6, damage:12, attackRange:1.5, detectRange:22, attackCooldown:0.8, expReward:22, coinReward:5, color:0x020202, size:1.0, eyeColor:0x8899bb, behavior:'teleport', headHeight:1.6 },
   spider: { type:'spider', name:'蜘蛛形', health:110, speed:5.5, damage:20, attackRange:2.0, detectRange:20, attackCooldown:0.9, expReward:30, coinReward:8, color:0x1a1a1a, size:1.0, eyeColor:0xff0000, behavior:'chase', headHeight:0.8 },
   titan: { type:'titan', name:'巨人', health:500, speed:2.5, damage:55, attackRange:3.0, detectRange:20, attackCooldown:2.5, expReward:80, coinReward:30, color:0x5a5a5a, size:1.8, eyeColor:0xff8800, behavior:'chase', headHeight:2.8 },
   swarm: { type:'swarm', name:'虫群', health:50, speed:7, damage:8, attackRange:1.0, detectRange:18, attackCooldown:0.3, expReward:15, coinReward:3, color:0x3a5a0a, size:0.5, eyeColor:0xaaff00, behavior:'chase', headHeight:0.5 },
@@ -12572,17 +12603,18 @@ class Monster {
     const def = this.def;
     const group = new THREE.Group();
     const _add = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh; };
-    // PBR 湿滑血肉材质（低粗糙度 + 暗红微自发光，黑暗中可辨识轮廓）
+    // PBR 病态皮肤材质：苍白尸体色 + 冷灰微自发光（黑暗中呈苍白鬼影，日式恐怖而非恶魔卡通）
     const _fleshMat = (color, roughness, style, emissive) => {
-      const tex = TextureFactory.monsterSkinTexture(color, style);
+      const tex = TextureFactory.paleSkinTexture(color, style);
+      // 关键：贴图已含颜色（sRGB 解码），材质 color 必须为白，否则会二次变暗（脏皮根因）
       const m = new THREE.MeshStandardMaterial({
-        color: color, roughness: roughness, metalness: 0.03,
-        map: tex, normalMap: tex.userData.normalMap, roughnessMap: tex.userData.roughnessMap,
-        emissive: emissive || 0x160804, emissiveIntensity: 0.35
+        color: 0xffffff, roughness: roughness, metalness: 0.0,
+        map: tex, normalMap: tex.userData.normalMap,
+        emissive: emissive || 0x2a2820, emissiveIntensity: 0.20
       });
       return m;
     };
-    const _boneMat = (color) => new THREE.MeshStandardMaterial({ color: color, roughness: 0.5, metalness: 0.05, emissive: 0x0a0604, emissiveIntensity: 0.2 });
+    const _boneMat = (color) => new THREE.MeshStandardMaterial({ color: color, roughness: 0.45, metalness: 0.05, emissive: 0x101018, emissiveIntensity: 0.22 });
     // 有机几何体（关键：顶点噪声置换，让球/柱变凹凸血肉）
     const _orgSphere = (r, seg, mat, amp) => _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(r, seg, seg), (amp !== undefined ? amp : r * 0.20)), mat));
     const _orgCyl = (rt, rb, h, seg, mat, amp) => _add(new THREE.Mesh(_organicize(new THREE.CylinderGeometry(rt, rb, h, seg, seg), (amp !== undefined ? amp : Math.max(rt, rb) * 0.22)), mat));
@@ -12599,16 +12631,18 @@ class Monster {
     // 自发光「眼睛/空洞」：穿透可见（depthTest=false），黑暗中永远发光
     // 恐怖感核心：眼睛要够大够亮，在暗部形成强烈光晕（配合 bloom），让"黑暗中只剩眼睛"成为视觉焦点
     const _glow = (color, r, x, y, z, intensity) => {
-      const m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(color), emissiveIntensity: intensity || 3.2, roughness: 0.15, metalness: 0 });
+      // 冷白鬼火：强度压到原值 55%，避免溢出成白色灯泡，呈现深黑眼窝里透出的朦胧鬼火
+      const ei = (intensity || 3.2) * 0.55;
+      const m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(color), emissiveIntensity: ei, roughness: 0.15, metalness: 0 });
       m.depthTest = false;
       m.depthWrite = false;
-      m.fog = false; // 穿透雾：黑暗中远处一对红眼若隐若现，怪物从雾里浮现时眼睛先被看见
+      m.fog = false; // 穿透雾：黑暗中远处一对冷眼若隐若现，怪物从雾里浮现时眼睛先被看见
       const e = _add(new THREE.Mesh(new THREE.SphereGeometry(r, 16, 16), m));
       e.position.set(x, y, z);
-      // 点光源映出周围血肉红光（强度克制，避免红通道溢出成白色灯泡）
-      const l = new THREE.PointLight(color, 0.9, 6); l.position.set(x, y, z); group.add(l);
-      // 发光光晕 Sprite：远处雾中仍可见的一团血红，恐怖感关键
-      const halo = _makeGlowHaloSprite(color, Math.max(0.3, r * 9));
+      // 点光源映出周围冷光（强度克制）
+      const l = new THREE.PointLight(color, 0.45, 5); l.position.set(x, y, z); group.add(l);
+      // 发光光晕 Sprite：远处雾中仍可见的一团冷光，恐怖感关键
+      const halo = _makeGlowHaloSprite(color, Math.max(0.28, r * 8));
       halo.position.set(x, y, z);
       group.add(halo);
       return e;
@@ -12629,97 +12663,89 @@ class Monster {
     const eyeC = def.eyeColor || 0xff2200;
 
     if (this.type === 'weeper') {
-      // === 哭泣者：高瘦干枯人形，血肉糜烂，泪流满面，长臂拖地 ===
-      const skin = _fleshMat(0x8a8d8f, 0.62, 'flesh');
-      const boneM = _boneMat(0xc9c3b4);
-      const rawM = _fleshMat(0x7a2a2a, 0.55, 'flesh', 0x220604); // 糜烂血肉
-      const torso = _orgCyl(0.10, 0.15, 1.5, 16, skin, 0.03);
-      torso.position.set(0, 0.85, 0);
-      // 外露脊骨（沿背的棘突）
-      for (let i = 0; i < 6; i++) _spike(0, 0.44 + i * 0.17, -0.14, 0.10 - i * 0.005, boneM, { x: 0.4 });
-      // 头部：小、歪、无脸，血肉粘连
-      const head = _orgSphere(0.16, 18, skin, 0.03);
-      head.position.set(0, 1.72, 0.02); head.scale.set(0.9, 1.12, 0.95);
-      head.rotation.z = 0.28;
+      // === 哭泣者（后室实体）：苍白无面瘦长人形，恐怖谷比例，黑色泪痕 ===
+      // 后室特色：光滑蜡黄皮肤、脸上没有五官（无面 Faceling）、四肢比例错误、黑色液体从眼窝流下
+      const skin = _fleshMat(0xe2ddca, 0.28, 'flesh');   // 荧光灯下蜡黄苍白（光滑）
+      const rawM = _fleshMat(0xc2b198, 0.38, 'flesh', 0x12100a); // 关节处略深
+      // 瘦长躯干（后室实体：躯干偏短、四肢偏长）
+      const torso = _orgCyl(0.11, 0.14, 1.35, 16, skin, 0.02);
+      torso.position.set(0, 0.82, 0);
+      // 光滑无面头部（Faceling 特征：空白椭圆脸，恐怖谷）
+      const head = _orgSphere(0.17, 20, skin, 0.015);
+      head.position.set(0, 1.72, 0.02); head.scale.set(0.88, 1.15, 0.95);
+      head.rotation.z = 0.2;
       this._headRef = head; this.headMesh = head;
-      // 头皮撕开的血肉
-      const scalp = _orgSphere(0.09, 14, rawM, 0.02);
-      scalp.position.set(0, 1.83, 0.0); scalp.scale.set(1.2, 0.5, 1.0);
-      // 两个深黑眼窝 + 流淌的发光泪痕
-      _void(0.048, -0.06, 1.74, 0.14); _void(0.048, 0.06, 1.74, 0.14);
-      _glow(eyeC, 0.055, -0.06, 1.72, 0.15, 3.2); _glow(eyeC, 0.055, 0.06, 1.72, 0.15, 3.2);
-      const tearMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(eyeC), emissiveIntensity: 2.8, roughness: 0.2, metalness: 0 });
-      tearMat.depthTest = false;
-      tearMat.fog = false; // 血泪穿透雾
+      // 两个深黑凹陷眼窝（脸上唯一的"特征"，像被挖空的两个洞，不是发光眼）
+      _void(0.05, -0.055, 1.74, 0.15); _void(0.05, 0.055, 1.74, 0.15);
+      // 黑色泪痕：从眼窝流下的粘稠黑液（后室哭泣者的标志，非血泪）
+      const tearMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.3, metalness: 0, emissive: 0x000000, emissiveIntensity: 0 });
       for (let i = 0; i < 3; i++) {
-        _orgTube(-0.06, 1.70 - i * 0.07, 0.15, -0.07 + i * 0.012, 1.58 - i * 0.09, 0.16, 0.016, 0.013, tearMat);
-        _orgTube(0.06, 1.70 - i * 0.07, 0.15, 0.07 - i * 0.012, 1.58 - i * 0.09, 0.16, 0.016, 0.013, tearMat);
+        _orgTube(-0.055, 1.68 - i * 0.06, 0.15, -0.06 + i * 0.01, 1.55 - i * 0.08, 0.16, 0.014, 0.01, tearMat);
+        _orgTube(0.055, 1.68 - i * 0.06, 0.15, 0.06 - i * 0.01, 1.55 - i * 0.08, 0.16, 0.014, 0.01, tearMat);
       }
-      // 长臂（两段，拖到膝盖以下，血肉干枯）
-      const shY = 1.45;
+      // 过长手臂（后室实体：手臂垂到膝盖以下，比例错误）
+      const shY = 1.42;
       for (const s of [-1, 1]) {
-        _orgTube(s * 0.13, shY, 0, s * 0.22, 0.85, 0.02, 0.035, 0.028, skin);
-        _orgTube(s * 0.22, 0.85, 0.02, s * 0.26, 0.3, 0.04, 0.028, 0.018, rawM);
-        for (let f = -1; f <= 1; f++) _orgTube(s * 0.26, 0.3, 0.04, s * 0.26 + f * 0.02, 0.08, 0.05, 0.010, 0.007, boneM);
+        _orgTube(s * 0.13, shY, 0, s * 0.22, 0.8, 0.02, 0.033, 0.026, skin);
+        _orgTube(s * 0.22, 0.8, 0.02, s * 0.27, 0.28, 0.04, 0.026, 0.018, rawM);
       }
-      // 长腿（细长，膝盖骨突出）
+      // 过长的腿（躯干 1.35 + 腿，总高 3.2:1 瘦长）
       for (const s of [-1, 1]) {
-        _orgTube(s * 0.09, 0.42, 0, s * 0.12, 0.2, 0, 0.035, 0.025, skin);
-        _orgTube(s * 0.12, 0.2, 0, s * 0.13, 0, 0, 0.025, 0.02, skin);
+        _orgTube(s * 0.09, 0.4, 0, s * 0.12, 0.18, 0, 0.032, 0.024, skin);
+        _orgTube(s * 0.12, 0.18, 0, s * 0.13, 0, 0, 0.024, 0.019, skin);
       }
       this._bodyRef = torso;
       return group;
     }
 
     if (this.type === 'hollow') {
-      // === 空心人：骨白骷髅，胸腔空洞泛幽光，无下颚 ===
-      const skin = _fleshMat(0xb8b2a0, 0.6, 'bone');
-      const boneM = _boneMat(0xded6c2);
-      const torso = _orgCyl(0.16, 0.20, 0.95, 16, skin, 0.04);
-      torso.position.set(0, 0.55, 0);
-      // 外露肋骨（一圈圈，用有机环）
+      // === 空心人（后室实体）：苍白无面人形，胸腔是深不见底的黑洞 ===
+      const skin = _fleshMat(0xece7d8, 0.28, 'bone');   // 骨白苍白（光滑）
+      const boneM = _boneMat(0xe4e0d4);
+      const torso = _orgCyl(0.17, 0.21, 1.0, 16, skin, 0.03);
+      torso.position.set(0, 0.58, 0);
+      // 外露肋骨（骨架感，但干净不发光的骨白）
       for (let i = 0; i < 4; i++) {
-        const rib = _add(new THREE.Mesh(new THREE.TorusGeometry(0.20 - i * 0.02, 0.022, 8, 16), boneM));
-        rib.position.set(0, 0.35 + i * 0.13, 0); rib.rotation.x = Math.PI / 2;
+        const rib = _add(new THREE.Mesh(new THREE.TorusGeometry(0.21 - i * 0.02, 0.02, 8, 16), boneM));
+        rib.position.set(0, 0.36 + i * 0.13, 0); rib.rotation.x = Math.PI / 2;
       }
-      _void(0.12, 0, 0.62, 0);
-      _glow(eyeC, 0.05, 0, 0.6, 0.05, 2.2);
-      // 头部：骷髅，无下颚（张嘴）
-      const head = _orgSphere(0.16, 18, skin, 0.025);
-      head.position.set(0, 1.28, 0); head.scale.set(0.95, 0.9, 1.0);
+      // 胸腔：深黑空洞（空心人的核心——一个"空"的黑洞，不是发光）
+      _void(0.13, 0, 0.62, 0);
+      // 光滑无面头部
+      const head = _orgSphere(0.16, 20, skin, 0.02);
+      head.position.set(0, 1.3, 0); head.scale.set(0.95, 0.92, 1.0);
       this._headRef = head; this.headMesh = head;
-      _void(0.042, -0.06, 1.3, 0.14); _void(0.042, 0.06, 1.3, 0.14);
-      _glow(eyeC, 0.05, -0.06, 1.3, 0.15, 3.0); _glow(eyeC, 0.05, 0.06, 1.3, 0.15, 3.0);
-      _void(0.07, 0, 1.13, 0.1);
-      // 长手（骨节分明）
+      // 深黑凹陷眼窝 + 无下颚的黑洞嘴
+      _void(0.042, -0.06, 1.32, 0.14); _void(0.042, 0.06, 1.32, 0.14);
+      _void(0.07, 0, 1.14, 0.1);
+      // 长手
       for (const s of [-1, 1]) {
-        _orgTube(s * 0.16, 1.0, 0, s * 0.3, 0.55, 0.02, 0.03, 0.024, skin);
+        _orgTube(s * 0.16, 1.02, 0, s * 0.3, 0.55, 0.02, 0.03, 0.024, skin);
         _orgTube(s * 0.3, 0.55, 0.02, s * 0.34, 0.25, 0.03, 0.024, 0.016, boneM);
-        for (let f = -1; f <= 1; f++) _orgTube(s * 0.34, 0.25, 0.03, s * 0.34 + f * 0.03, 0.05, 0.04, 0.008, 0.006, boneM);
       }
       for (const s of [-1, 1]) {
-        _orgTube(s * 0.08, 0.45, 0, s * 0.1, 0.2, 0, 0.03, 0.022, skin);
+        _orgTube(s * 0.08, 0.46, 0, s * 0.1, 0.2, 0, 0.03, 0.022, skin);
         _orgTube(s * 0.1, 0.2, 0, s * 0.11, 0, 0, 0.022, 0.018, skin);
       }
       return group;
     }
 
     if (this.type === 'wraith') {
-      // === 幽魂：无腿漂浮裹尸布，兜帽下只有两只眼 ===
-      const cloth = _fleshMat(0x2a2a3a, 0.85, 'slime');
-      const shroud = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.52, 1.75, 16), 0.08), cloth));
+      // === 幽魂（后室实体）：灰白裹尸布，兜帽下是一片漆黑（无面）===
+      const cloth = _fleshMat(0xd2cfc6, 0.78, 'slime');   // 灰白裹尸布（偏亮）
+      const shroud = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.5, 1.7, 16), 0.07), cloth));
       shroud.position.set(0, 0.85, 0);
       for (let i = 0; i < 7; i++) {
         const ang = (i / 7) * Math.PI * 2;
-        const rag = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.1, 0.6, 5), 0.04), cloth));
-        rag.position.set(Math.cos(ang) * 0.44, 0.02 + (i % 3) * 0.12, Math.sin(ang) * 0.44);
+        const rag = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.1, 0.55, 5), 0.035), cloth));
+        rag.position.set(Math.cos(ang) * 0.43, 0.02 + (i % 3) * 0.1, Math.sin(ang) * 0.43);
         rag.rotation.z = Math.cos(ang) * 0.5; rag.rotation.x = -Math.sin(ang) * 0.5;
       }
-      const head = _orgSphere(0.2, 18, cloth, 0.035);
-      head.position.set(0, 1.78, 0);
+      // 兜帽下的头：一片漆黑（无面，恐怖谷）
+      const head = _orgSphere(0.2, 18, cloth, 0.03);
+      head.position.set(0, 1.76, 0);
       this._headRef = head; this.headMesh = head;
-      _void(0.1, 0, 1.79, 0.15);
-      _glow(eyeC, 0.06, -0.07, 1.79, 0.16, 3.2); _glow(eyeC, 0.06, 0.07, 1.79, 0.16, 3.2);
+      _void(0.12, 0, 1.77, 0.14); // 兜帽内深不见底的黑
       for (const s of [-1, 1]) _orgTube(s * 0.18, 1.0, 0.1, s * 0.35, 0.6, 0.22, 0.03, 0.016, cloth);
       this._bodyRef = shroud;
       return group;
@@ -12727,7 +12753,7 @@ class Monster {
 
     if (this.type === 'shadow') {
       // === 暗影：贴地爬行的多肢阴影，几乎全黑，只有一簇眼睛 ===
-      const dark = new THREE.MeshStandardMaterial({ color: 0x06060a, roughness: 0.95, metalness: 0, emissive: 0x140414, emissiveIntensity: 0.6 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x06060a, roughness: 0.95, metalness: 0, emissive: 0x10101c, emissiveIntensity: 0.4 });
       const body = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.4, 16, 12), 0.09), dark));
       body.position.set(0, 0.16, 0); body.scale.set(1.3, 0.5, 1.6);
       this._bodyRef = body;
@@ -12740,7 +12766,7 @@ class Monster {
       const head = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.2, 14, 12), 0.04), dark));
       head.position.set(0, 0.22, -0.7); head.scale.set(1.0, 0.6, 1.2);
       this._headRef = head; this.headMesh = head;
-      const eyeR = 0xff0022;
+      const eyeR = 0x8899bb;
       _glow(eyeR, 0.05, -0.09, 0.26, -0.8, 3.0);
       _glow(eyeR, 0.05, 0.09, 0.26, -0.8, 3.0);
       _glow(eyeR, 0.04, -0.05, 0.3, -0.84, 2.6);
@@ -12749,29 +12775,24 @@ class Monster {
     }
 
     if (this.type === 'brute') {
-      // === 蛮力者：不对称巨兽，一只巨臂拖地，小头，骨刺，余烬眼 ===
-      const skin = _fleshMat(0x4a2a1a, 0.66, 'flesh');
-      const rawM = _fleshMat(0x5a1e14, 0.5, 'flesh', 0x260804);
-      const boneM = _boneMat(0xb8aa90);
-      const body = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.62, 20, 16), 0.10), skin));
+      // === 蛮力者（后室实体）：巨大畸形苍白人形，不对称巨臂，无面小头 ===
+      const skin = _fleshMat(0xcbc2b0, 0.36, 'flesh');   // 病态苍白尸肉（光滑）
+      const rawM = _fleshMat(0xb09e88, 0.42, 'flesh', 0x121008);
+      const body = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.62, 20, 16), 0.08), skin));
       body.position.set(0, 1.1, 0); body.scale.set(1.5, 1.2, 1.0);
       this._bodyRef = body;
-      // 驼背隆起（血肉瘤）
-      const hump = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.4, 16, 14), 0.09), rawM));
+      // 驼背隆起（畸形肉块，非骨刺）
+      const hump = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.4, 16, 14), 0.07), rawM));
       hump.position.set(0, 1.75, -0.1); hump.scale.set(1.1, 0.7, 0.9);
-      for (let i = 0; i < 4; i++) _spike((i - 1.5) * 0.22, 1.95 + (i % 2) * 0.1, -0.3, 0.4, boneM, { x: -0.3 });
-      // 小头（不成比例的小）
-      const head = _orgSphere(0.22, 18, skin, 0.04);
+      // 无面小头（不成比例的小，脸上只有两个深黑凹陷）
+      const head = _orgSphere(0.22, 18, skin, 0.03);
       head.position.set(0, 1.95, -0.55);
       this._headRef = head; this.headMesh = head;
       _void(0.05, -0.08, 1.98, -0.7); _void(0.05, 0.08, 1.98, -0.7);
-      _glow(eyeC, 0.055, -0.08, 1.98, -0.72, 3.2); _glow(eyeC, 0.055, 0.08, 1.98, -0.72, 3.2);
-      // 獠牙
-      for (const s of [-1, 1]) _spike(s * 0.1, 1.78, -0.72, 0.3, boneM, { x: Math.PI });
-      // 巨臂（右侧超大，拖地）+ 骨拳
+      // 巨臂（右侧超大，拖地，比例错误的畸形）
       _orgTube(0.4, 1.55, -0.1, 0.7, 0.9, -0.05, 0.16, 0.12, skin);
       _orgTube(0.7, 0.9, -0.05, 0.85, 0.25, 0, 0.12, 0.09, rawM);
-      const fist = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.16, 14, 12), 0.03), boneM));
+      const fist = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.16, 14, 12), 0.02), rawM));
       fist.position.set(0.85, 0.2, 0); fist.scale.set(1.1, 0.9, 1.1);
       // 左臂（细小不成比例）
       _orgTube(-0.45, 1.5, -0.1, -0.6, 1.1, 0, 0.06, 0.04, skin);
