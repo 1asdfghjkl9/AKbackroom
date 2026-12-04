@@ -518,6 +518,7 @@ const TextureFactory = {
   _normalCanvas: null,
   _roughCanvas: null,
   _ctx: null,
+  _cache: {},   // 纹理缓存：避免每次生成重复 CanvasTexture（商用标准内存管理）
   _getCanvas(size) {
     this._canvas = document.createElement('canvas');
     this._canvas.width = size; this._canvas.height = size;
@@ -851,6 +852,8 @@ const TextureFactory = {
   },
   // === 怪物有机 PBR 皮肤纹理系统（法线 + 粗糙度 + 自发光细节）===
   monsterSkinTexture(baseColor, style) {
+    const key = 'skin_' + (baseColor || 0x1a1a1a) + '_' + (style || 'none');
+    if (this._cache[key]) return this._cache[key];
     const size = 512;
     const c = this._getCanvas(size); const ctx = this._ctx;
     const hex = '#' + (baseColor || 0x1a1a1a).toString(16).padStart(6, '0');
@@ -890,6 +893,7 @@ const TextureFactory = {
     const roughTex = this._generateRoughnessMap(ctx, size, 0.78);
     const tex = this._toTexture();
     tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    this._cache[key] = tex;
     return tex;
   },
   monsterEmissiveTexture(baseColor, glowColor) {
@@ -1082,6 +1086,8 @@ const TextureFactory = {
   },
   // === 武器 PBR 材质贴图系统 ===
   weaponMetalTexture(baseColor) {
+    const key = 'wMetal_' + (baseColor || 0x2a2a2a);
+    if (this._cache[key]) return this._cache[key];
     const size = 256;
     const c = this._getCanvas(size); const ctx = this._ctx;
     const hex = '#' + (baseColor || 0x2a2a2a).toString(16).padStart(6, '0');
@@ -1100,9 +1106,12 @@ const TextureFactory = {
     const roughTex = this._generateRoughnessMap(ctx, size, 0.32);
     const tex = this._toTexture();
     tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    this._cache[key] = tex;
     return tex;
   },
   weaponPlasticTexture(baseColor) {
+    const key = 'wPlastic_' + (baseColor || 0x1a1208);
+    if (this._cache[key]) return this._cache[key];
     const size = 256;
     const c = this._getCanvas(size); const ctx = this._ctx;
     const hex = '#' + (baseColor || 0x1a1208).toString(16).padStart(6, '0');
@@ -1118,9 +1127,12 @@ const TextureFactory = {
     const roughTex = this._generateRoughnessMap(ctx, size, 0.62);
     const tex = this._toTexture();
     tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    this._cache[key] = tex;
     return tex;
   },
   weaponWoodTexture() {
+    const key = 'wWood';
+    if (this._cache[key]) return this._cache[key];
     const size = 256;
     const c = this._getCanvas(size); const ctx = this._ctx;
     ctx.fillStyle = '#3a2010'; ctx.fillRect(0, 0, size, size);
@@ -1135,6 +1147,7 @@ const TextureFactory = {
     const roughTex = this._generateRoughnessMap(ctx, size, 0.6);
     const tex = this._toTexture();
     tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
+    this._cache[key] = tex;
     return tex;
   }
 
@@ -4770,6 +4783,28 @@ const MUZZLE_VELOCITY = {
   crossbow: 90, bow: 70, katana: 0, hammer: 0, shield: 0
 };
 
+// 递归释放 Object3D 及其子节点的几何体与材质（商用标准：杜绝切换武器/移除物体时的显存泄漏）
+// 注意：不释放纹理——纹理由 TextureFactory 缓存统一管理（图集常驻内存策略），
+// 材质 dispose 仅释放着色器程序，缓存纹理对象仍可被后续新材质复用。
+function disposeObject3D(root) {
+  if (!root) return;
+  root.traverse(obj => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) { if (m) m.dispose(); }
+    }
+  });
+}
+
+// 弹壳共享几何体/材质（避免每发弹壳 new 几何体导致内存抖动）
+let _shellGeo = null, _shellMat = null;
+function _getShellGeo() { if (!_shellGeo) _shellGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8); return _shellGeo; }
+function _getShellMat() {
+  if (!_shellMat) _shellMat = new THREE.MeshStandardMaterial({ color: 0xc9a84c, roughness: 0.3, metalness: 0.9, emissive: 0x332200, emissiveIntensity: 0.4 });
+  return _shellMat;
+}
+
 const weaponController = {
   currentWeapon: null,
   currentAmmo: 0,
@@ -4876,8 +4911,8 @@ const weaponController = {
   _spawnShell(type) {
     if (type === 'melee' || type === 'katana' || type === 'hammer' || type === 'shield' || type === 'crossbow' || type === 'bow') return;
     try {
-      const geo = new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8);
-      const mat = new THREE.MeshStandardMaterial({ color: 0xc9a84c, roughness: 0.3, metalness: 0.9, emissive: 0x332200, emissiveIntensity: 0.4 });
+      const geo = _getShellGeo();       // 共享几何体
+      const mat = _getShellMat();       // 共享材质
       const shell = new THREE.Mesh(geo, mat);
       shell.position.copy(Game.camera.position);
       // 从右侧抛出
@@ -4899,7 +4934,7 @@ const weaponController = {
         shell.rotation.x += 0.3;
         shell.rotation.z += 0.2;
         if (shell.position.y < 0.02) { shell.position.y = 0.02; }
-        if (t > 1.2) { Game.scene.remove(shell); geo.dispose(); mat.dispose(); return; }
+        if (t > 1.2) { Game.scene.remove(shell); return; }  // 共享几何体/材质，不 dispose
         requestAnimationFrame(anim);
       };
       anim();
@@ -5146,7 +5181,7 @@ const weaponController = {
   },
 
   _createWeaponModel(type) {
-    if (this.weaponModel) { Game.camera.remove(this.weaponModel); }
+    if (this.weaponModel) { Game.camera.remove(this.weaponModel); disposeObject3D(this.weaponModel); }
     const group = new THREE.Group();
 
     // Shared materials — PBR 贴图（金属拉丝 / 聚合物颗粒 / 木纹）
@@ -5156,7 +5191,7 @@ const weaponController = {
     const _wPlastic = TextureFactory.weaponPlasticTexture(0x1a1208);
     const _wWood = TextureFactory.weaponWoodTexture();
     const matMetal = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.3, metalness: 0.85, map: _wMetal, normalMap: _wMetal.userData.normalMap, roughnessMap: _wMetal.userData.roughnessMap });
-    const matMetalBDark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3, metalness: 0.85, map: _wMetalD, normalMap: _wMetalD.userData.normalMap, roughnessMap: _wMetalD.userData.roughnessMap });
+    const matMetalDark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3, metalness: 0.85, map: _wMetalD, normalMap: _wMetalD.userData.normalMap, roughnessMap: _wMetalD.userData.roughnessMap });
     const matBarrel = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.3, metalness: 0.85, map: _wBarrel, normalMap: _wBarrel.userData.normalMap, roughnessMap: _wBarrel.userData.roughnessMap });
     const matPlastic = new THREE.MeshStandardMaterial({ color: 0x1a1208, roughness: 0.6, metalness: 0.1, map: _wPlastic, normalMap: _wPlastic.userData.normalMap, roughnessMap: _wPlastic.userData.roughnessMap });
     const matWood = new THREE.MeshStandardMaterial({ color: 0x3a2010, roughness: 0.6, metalness: 0.1, map: _wWood, normalMap: _wWood.userData.normalMap, roughnessMap: _wWood.userData.roughnessMap });
@@ -13796,21 +13831,47 @@ function initGame() {
   document.body.appendChild(Game.renderer.domElement);
   Game.renderer.domElement.id = 'gameCanvas';
 
+  // ===== 画质分级（商用标准：根据设备能力自动降级，低端机也能流畅运行）=====
+  // 高：SSAO+SMAA+Bloom / 中：SMAA+Bloom（无 SSAO）/ 低：仅 Bloom（无后处理 AA）
+  const gpuCores = navigator.hardwareConcurrency || 4;
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const isLowDpr = window.devicePixelRatio < 1.5;
+  let quality = 'high';
+  if (isMobile || gpuCores <= 4 || isLowDpr) quality = 'medium';
+  if (gpuCores <= 2 && isMobile) quality = 'low';
+  // 允许用户手动覆盖（localStorage 持久化）
+  try {
+    const saved = localStorage.getItem('ak_quality');
+    if (saved === 'high' || saved === 'medium' || saved === 'low') quality = saved;
+  } catch (e) {}
+  Game.quality = quality;
+  window.__akQuality = quality;
+
+  // 低画质时降低阴影贴图与像素比，进一步减负
+  if (quality === 'low') {
+    Game.renderer.setPixelRatio(1);
+    Game.renderer.shadowMap.enabled = false;
+  } else if (quality === 'medium') {
+    Game.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  }
+
   // Post-processing: SSAO(环境光遮蔽) + Bloom(泛光) + SMAA(抗锯齿) —— 写实化管线
   Game.composer = new THREE.EffectComposer(Game.renderer);
   Game.composer.addPass(new THREE.RenderPass(Game.scene, Game.camera));
 
-  // SSAO 环境光遮蔽：增强几何体接触阴影，消除"漂浮感"
-  try {
-    if (typeof THREE.SSAOPass !== 'undefined') {
-      const ssaoPass = new THREE.SSAOPass(Game.scene, Game.camera, window.innerWidth, window.innerHeight);
-      ssaoPass.kernelRadius = 8;
-      ssaoPass.minDistance = 0.005;
-      ssaoPass.maxDistance = 0.1;
-      Game.composer.addPass(ssaoPass);
-      Game.ssaoPass = ssaoPass;
-    }
-  } catch (e) { /* SSAO 不可用时跳过 */ }
+  // SSAO 环境光遮蔽：增强几何体接触阴影，消除"漂浮感"（仅高画质启用，性能开销最大）
+  if (quality === 'high') {
+    try {
+      if (typeof THREE.SSAOPass !== 'undefined') {
+        const ssaoPass = new THREE.SSAOPass(Game.scene, Game.camera, window.innerWidth, window.innerHeight);
+        ssaoPass.kernelRadius = 8;
+        ssaoPass.minDistance = 0.005;
+        ssaoPass.maxDistance = 0.1;
+        Game.composer.addPass(ssaoPass);
+        Game.ssaoPass = ssaoPass;
+      }
+    } catch (e) { /* SSAO 不可用时跳过 */ }
+  }
 
   const bloomPass = new THREE.UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
@@ -13819,12 +13880,14 @@ function initGame() {
   Game.composer.addPass(bloomPass);
   Game.bloomPass = bloomPass;
 
-  // SMAA 抗锯齿（若 SSAO 已启用则叠加在最后）
-  try {
-    if (typeof THREE.SMAAPass !== 'undefined') {
-      Game.composer.addPass(new THREE.SMAAPass(window.innerWidth * Game.renderer.getPixelRatio(), window.innerHeight * Game.renderer.getPixelRatio()));
-    }
-  } catch (e) { /* SMAA 不可用时跳过 */ }
+  // SMAA 抗锯齿（高/中画质启用，低画质跳过以省性能）
+  if (quality !== 'low') {
+    try {
+      if (typeof THREE.SMAAPass !== 'undefined') {
+        Game.composer.addPass(new THREE.SMAAPass(window.innerWidth * Game.renderer.getPixelRatio(), window.innerHeight * Game.renderer.getPixelRatio()));
+      }
+    } catch (e) { /* SMAA 不可用时跳过 */ }
+  }
 
   AudioSystem.init();
   setupInputs();
@@ -1780888,7 +1780951,8 @@ function update(delta) {
     let m = Game.monsters[i];
     m.update(delta, Game.player.position, Game.walls);
     if (m.state === 'dead' && m.deathTimer > 2) {
-      if (m.mesh) Game.scene.remove(m.mesh);
+      if (m.mesh) { Game.scene.remove(m.mesh); disposeObject3D(m.mesh); }
+      if (m._mixer) { m._mixer.stopAllAction(); m._mixer = null; }
       Game.monsters.splice(i, 1);
     }
   }
