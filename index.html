@@ -12660,92 +12660,94 @@ class Monster {
       if (rot) { s.rotation.x = rot.x || 0; s.rotation.y = rot.y || 0; s.rotation.z = rot.z || 0; }
       return s;
     };
+    // ===== 后室 Faceling 人形骨架（清晰、成人比例、完全无面：恐怖谷核心）=====
+    const _ellipsoid = (rx, ry, rz, seg, mat, amp) => {
+      const r = Math.max(rx, ry, rz);
+      const m = _orgSphere(r, seg, mat, amp !== undefined ? amp : r * 0.04);
+      m.scale.set(rx / r, ry / r, rz / r);
+      return m;
+    };
+    // 生成一个苍白无面的成人比例人形（Faceling），返回 head（供头部抽搐/追踪动画）
+    const _faceling = (skin, opts) => {
+      const o = opts || {};
+      const k = (o.tall || 1.85) / 1.85;   // 整体缩放
+      const lean = o.lean || 1.0;          // 瘦长系数
+      // 头：光滑无面椭球（恐怖谷核心——没有眼睛、鼻子、嘴，一片空白）
+      const head = _ellipsoid(0.145 * k, 0.175 * k, 0.150 * k, 28, skin, 0.006 * k);
+      head.position.set(0, 1.68 * k, 0);
+      head.userData.isHead = true;
+      // 颈
+      _orgCyl(0.045 * k * lean, 0.052 * k * lean, 0.09 * k, 12, skin, 0.008 * k).position.set(0, 1.53 * k, 0);
+      // 胸（肩宽躯干上部）
+      const chest = _ellipsoid(0.165 * k * lean, 0.19 * k, 0.115 * k, 22, skin, 0.010 * k);
+      chest.position.set(0, 1.32 * k, 0);
+      // 腰腹
+      const waist = _ellipsoid(0.122 * k * lean, 0.15 * k, 0.095 * k, 20, skin, 0.010 * k);
+      waist.position.set(0, 1.08 * k, 0);
+      // 髋
+      const hip = _ellipsoid(0.140 * k * lean, 0.10 * k, 0.105 * k, 20, skin, 0.010 * k);
+      hip.position.set(0, 0.90 * k, 0);
+      // 肩 + 臂 + 手
+      for (const s of [-1, 1]) {
+        const sh = _ellipsoid(0.052 * k, 0.052 * k, 0.052 * k, 14, skin, 0.008 * k);
+        sh.position.set(s * 0.195 * k * lean, 1.46 * k, 0);
+        _orgTube(s * 0.195 * k * lean, 1.44 * k, 0, s * 0.235 * k * lean, 1.03 * k, 0.01, 0.047 * k, 0.039 * k, skin);
+        _orgTube(s * 0.235 * k * lean, 1.03 * k, 0.01, s * 0.255 * k * lean, 0.62 * k, 0.02, 0.039 * k, 0.029 * k, skin);
+        const hand = _ellipsoid(0.038 * k, 0.072 * k, 0.030 * k, 12, skin, 0.006 * k);
+        hand.position.set(s * 0.255 * k * lean, 0.55 * k, 0.02);
+      }
+      // 腿 + 脚
+      for (const s of [-1, 1]) {
+        _orgTube(s * 0.068 * k, 0.88 * k, 0, s * 0.074 * k, 0.46 * k, 0, 0.053 * k, 0.041 * k, skin);
+        _orgTube(s * 0.074 * k, 0.46 * k, 0, s * 0.078 * k, 0.08 * k, 0, 0.041 * k, 0.029 * k, skin);
+        const foot = _ellipsoid(0.043 * k, 0.034 * k, 0.080 * k, 12, skin, 0.006 * k);
+        foot.position.set(s * 0.078 * k, 0.04 * k, 0.035 * k);
+      }
+      return head;
+    };
     const eyeC = def.eyeColor || 0xff2200;
 
     if (this.type === 'weeper') {
-      // === 哭泣者（后室实体）：苍白无面瘦长人形，恐怖谷比例，黑色泪痕 ===
-      // 后室特色：光滑蜡黄皮肤、脸上没有五官（无面 Faceling）、四肢比例错误、黑色液体从眼窝流下
-      const skin = _fleshMat(0xe2ddca, 0.28, 'flesh');   // 荧光灯下蜡黄苍白（光滑）
-      const rawM = _fleshMat(0xc2b198, 0.38, 'flesh', 0x12100a); // 关节处略深
-      // 瘦长躯干（后室实体：躯干偏短、四肢偏长）
-      const torso = _orgCyl(0.11, 0.14, 1.35, 16, skin, 0.02);
-      torso.position.set(0, 0.82, 0);
-      // 光滑无面头部（Faceling 特征：空白椭圆脸，恐怖谷）
-      const head = _orgSphere(0.17, 20, skin, 0.015);
-      head.position.set(0, 1.72, 0.02); head.scale.set(0.88, 1.15, 0.95);
-      head.rotation.z = 0.2;
+      // === 哭泣者（后室 Faceling）：苍白无面瘦长人形 + 两条黑泪（脸仍无五官）===
+      const skin = _fleshMat(0xe2ddca, 0.26, 'flesh');
+      const head = _faceling(skin, { tall: 1.92, lean: 1.06 });
+      // 黑泪痕：从「本该有眼睛」的位置流下两条粘稠黑液（无眼窝，只有泪线，保留哭泣者标志）
+      const tearMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.25, metalness: 0 });
+      for (let i = 0; i < 4; i++) {
+        _orgTube(-0.045, 1.60 - i * 0.055, 0.148, -0.052, 1.47 - i * 0.075, 0.150, 0.012, 0.007, tearMat);
+        _orgTube(0.045, 1.60 - i * 0.055, 0.148, 0.052, 1.47 - i * 0.075, 0.150, 0.012, 0.007, tearMat);
+      }
       this._headRef = head; this.headMesh = head;
-      // 两个深黑凹陷眼窝（脸上唯一的"特征"，像被挖空的两个洞，不是发光眼）
-      _void(0.05, -0.055, 1.74, 0.15); _void(0.05, 0.055, 1.74, 0.15);
-      // 黑色泪痕：从眼窝流下的粘稠黑液（后室哭泣者的标志，非血泪）
-      const tearMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.3, metalness: 0, emissive: 0x000000, emissiveIntensity: 0 });
-      for (let i = 0; i < 3; i++) {
-        _orgTube(-0.055, 1.68 - i * 0.06, 0.15, -0.06 + i * 0.01, 1.55 - i * 0.08, 0.16, 0.014, 0.01, tearMat);
-        _orgTube(0.055, 1.68 - i * 0.06, 0.15, 0.06 - i * 0.01, 1.55 - i * 0.08, 0.16, 0.014, 0.01, tearMat);
-      }
-      // 过长手臂（后室实体：手臂垂到膝盖以下，比例错误）
-      const shY = 1.42;
-      for (const s of [-1, 1]) {
-        _orgTube(s * 0.13, shY, 0, s * 0.22, 0.8, 0.02, 0.033, 0.026, skin);
-        _orgTube(s * 0.22, 0.8, 0.02, s * 0.27, 0.28, 0.04, 0.026, 0.018, rawM);
-      }
-      // 过长的腿（躯干 1.35 + 腿，总高 3.2:1 瘦长）
-      for (const s of [-1, 1]) {
-        _orgTube(s * 0.09, 0.4, 0, s * 0.12, 0.18, 0, 0.032, 0.024, skin);
-        _orgTube(s * 0.12, 0.18, 0, s * 0.13, 0, 0, 0.024, 0.019, skin);
-      }
-      this._bodyRef = torso;
+      this._bodyRef = head;
       return group;
     }
 
     if (this.type === 'hollow') {
-      // === 空心人（后室实体）：苍白无面人形，胸腔是深不见底的黑洞 ===
-      const skin = _fleshMat(0xece7d8, 0.28, 'bone');   // 骨白苍白（光滑）
-      const boneM = _boneMat(0xe4e0d4);
-      const torso = _orgCyl(0.17, 0.21, 1.0, 16, skin, 0.03);
-      torso.position.set(0, 0.58, 0);
-      // 外露肋骨（骨架感，但干净不发光的骨白）
-      for (let i = 0; i < 4; i++) {
-        const rib = _add(new THREE.Mesh(new THREE.TorusGeometry(0.21 - i * 0.02, 0.02, 8, 16), boneM));
-        rib.position.set(0, 0.36 + i * 0.13, 0); rib.rotation.x = Math.PI / 2;
-      }
-      // 胸腔：深黑空洞（空心人的核心——一个"空"的黑洞，不是发光）
-      _void(0.13, 0, 0.62, 0);
-      // 光滑无面头部
-      const head = _orgSphere(0.16, 20, skin, 0.02);
-      head.position.set(0, 1.3, 0); head.scale.set(0.95, 0.92, 1.0);
+      // === 空心人（后室 Faceling）：骨白无面人形，胸腔是深不见底的黑洞 ===
+      const skin = _fleshMat(0xece7d8, 0.26, 'bone');
+      const head = _faceling(skin, { tall: 1.88, lean: 1.02 });
+      // 胸腔黑洞（空心人的核心——一个「空」的黑洞，不是发光）
+      _void(0.11, 0, 1.22, 0.05);
       this._headRef = head; this.headMesh = head;
-      // 深黑凹陷眼窝 + 无下颚的黑洞嘴
-      _void(0.042, -0.06, 1.32, 0.14); _void(0.042, 0.06, 1.32, 0.14);
-      _void(0.07, 0, 1.14, 0.1);
-      // 长手
-      for (const s of [-1, 1]) {
-        _orgTube(s * 0.16, 1.02, 0, s * 0.3, 0.55, 0.02, 0.03, 0.024, skin);
-        _orgTube(s * 0.3, 0.55, 0.02, s * 0.34, 0.25, 0.03, 0.024, 0.016, boneM);
-      }
-      for (const s of [-1, 1]) {
-        _orgTube(s * 0.08, 0.46, 0, s * 0.1, 0.2, 0, 0.03, 0.022, skin);
-        _orgTube(s * 0.1, 0.2, 0, s * 0.11, 0, 0, 0.022, 0.018, skin);
-      }
+      this._bodyRef = head;
       return group;
     }
 
     if (this.type === 'wraith') {
-      // === 幽魂（后室实体）：灰白裹尸布，兜帽下是一片漆黑（无面）===
-      const cloth = _fleshMat(0xd2cfc6, 0.78, 'slime');   // 灰白裹尸布（偏亮）
-      const shroud = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.5, 1.7, 16), 0.07), cloth));
+      // === 幽魂（后室实体）：灰白裹尸布，兜帽下露出的脸是光滑无面（恐怖谷）===
+      const cloth = _fleshMat(0xd2cfc6, 0.70, 'slime');   // 灰白裹尸布
+      const shroud = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.5, 1.7, 20), 0.05), cloth));
       shroud.position.set(0, 0.85, 0);
       for (let i = 0; i < 7; i++) {
         const ang = (i / 7) * Math.PI * 2;
-        const rag = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.1, 0.55, 5), 0.035), cloth));
+        const rag = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.1, 0.55, 5), 0.03), cloth));
         rag.position.set(Math.cos(ang) * 0.43, 0.02 + (i % 3) * 0.1, Math.sin(ang) * 0.43);
         rag.rotation.z = Math.cos(ang) * 0.5; rag.rotation.x = -Math.sin(ang) * 0.5;
       }
-      // 兜帽下的头：一片漆黑（无面，恐怖谷）
-      const head = _orgSphere(0.2, 18, cloth, 0.03);
-      head.position.set(0, 1.76, 0);
+      // 兜帽下：光滑无面苍白头（掀开兜帽，什么脸都没有）
+      const head = _ellipsoid(0.155, 0.175, 0.15, 24, cloth, 0.008);
+      head.position.set(0, 1.72, 0);
       this._headRef = head; this.headMesh = head;
-      _void(0.12, 0, 1.77, 0.14); // 兜帽内深不见底的黑
       for (const s of [-1, 1]) _orgTube(s * 0.18, 1.0, 0.1, s * 0.35, 0.6, 0.22, 0.03, 0.016, cloth);
       this._bodyRef = shroud;
       return group;
@@ -12775,32 +12777,17 @@ class Monster {
     }
 
     if (this.type === 'brute') {
-      // === 蛮力者（后室实体）：巨大畸形苍白人形，不对称巨臂，无面小头 ===
-      const skin = _fleshMat(0xcbc2b0, 0.36, 'flesh');   // 病态苍白尸肉（光滑）
-      const rawM = _fleshMat(0xb09e88, 0.42, 'flesh', 0x121008);
-      const body = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.62, 20, 16), 0.08), skin));
-      body.position.set(0, 1.1, 0); body.scale.set(1.5, 1.2, 1.0);
-      this._bodyRef = body;
-      // 驼背隆起（畸形肉块，非骨刺）
-      const hump = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.4, 16, 14), 0.07), rawM));
-      hump.position.set(0, 1.75, -0.1); hump.scale.set(1.1, 0.7, 0.9);
-      // 无面小头（不成比例的小，脸上只有两个深黑凹陷）
-      const head = _orgSphere(0.22, 18, skin, 0.03);
-      head.position.set(0, 1.95, -0.55);
+      // === 蛮力者（后室 Faceling）：巨大畸形苍白无面人形，不对称巨臂 ===
+      const skin = _fleshMat(0xcbc2b0, 0.32, 'flesh');   // 病态苍白尸肉（光滑）
+      const rawM = _fleshMat(0xb09e88, 0.40, 'flesh', 0x121008);
+      const head = _faceling(skin, { tall: 2.25, lean: 1.28 });
+      // 右侧巨臂（超大拖地，比例错误的畸形）
+      _orgTube(0.40, 1.75, -0.05, 0.72, 1.05, -0.02, 0.15, 0.11, skin);
+      _orgTube(0.72, 1.05, -0.02, 0.88, 0.28, 0, 0.11, 0.08, rawM);
+      const fist = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.17, 14, 12), 0.02), rawM));
+      fist.position.set(0.88, 0.22, 0); fist.scale.set(1.1, 0.9, 1.1);
       this._headRef = head; this.headMesh = head;
-      _void(0.05, -0.08, 1.98, -0.7); _void(0.05, 0.08, 1.98, -0.7);
-      // 巨臂（右侧超大，拖地，比例错误的畸形）
-      _orgTube(0.4, 1.55, -0.1, 0.7, 0.9, -0.05, 0.16, 0.12, skin);
-      _orgTube(0.7, 0.9, -0.05, 0.85, 0.25, 0, 0.12, 0.09, rawM);
-      const fist = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.16, 14, 12), 0.02), rawM));
-      fist.position.set(0.85, 0.2, 0); fist.scale.set(1.1, 0.9, 1.1);
-      // 左臂（细小不成比例）
-      _orgTube(-0.45, 1.5, -0.1, -0.6, 1.1, 0, 0.06, 0.04, skin);
-      // 短粗腿
-      for (const s of [-1, 1]) {
-        _orgTube(s * 0.3, 0.7, 0, s * 0.34, 0.25, 0, 0.16, 0.12, skin);
-        _orgTube(s * 0.34, 0.25, 0, s * 0.36, 0, 0, 0.12, 0.1, rawM);
-      }
+      this._bodyRef = head;
       return group;
     }
 
