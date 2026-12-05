@@ -12711,67 +12711,105 @@ class Monster {
       m.scale.set(rx / r, ry / r, rz / r);
       return m;
     };
-    // 生成一个苍白无面的成人比例人形（Faceling），返回 head（供头部抽搐/追踪动画）
+    // ===== 原版后室 Faceling（无面人）：完美光滑的椭圆头（像人体模型假人，绝无五官）+ 死白皮肤 + 细长手指 =====
+    // 恐怖谷核心：该有脸的地方什么都没有，光滑得像剥了壳的蛋，但你总觉得它在「看」你
+    const _smoothHead = (rx, ry, rz, seg, mat) => {
+      const r = Math.max(rx, ry, rz);
+      const m = _add(new THREE.Mesh(new THREE.SphereGeometry(r, Math.round(seg * _HQ), Math.round(seg * _HQ)), mat));
+      m.scale.set(rx / r, ry / r, rz / r);
+      return m;
+    };
     const _faceling = (skin, opts) => {
       const o = opts || {};
       const k = (o.tall || 1.85) / 1.85;   // 整体缩放
       const lean = o.lean || 1.0;          // 瘦长系数
-      // 头：光滑无面椭球（恐怖谷核心——没有眼睛、鼻子、嘴，一片空白）
-      const head = _ellipsoid(0.145 * k, 0.175 * k, 0.150 * k, 28, skin, 0.006 * k);
-      head.position.set(0, 1.68 * k, 0);
+      // 头：完美光滑无面椭圆（无任何噪声置换——原版 Faceling 是光滑假人头，不是凹凸肿瘤）
+      const head = _smoothHead(0.140 * k, 0.172 * k, 0.145 * k, 32, skin);
+      head.position.set(0, 1.66 * k, 0);
       head.userData.isHead = true;
-      // 颈
-      _orgCyl(0.045 * k * lean, 0.052 * k * lean, 0.09 * k, 12, skin, 0.008 * k).position.set(0, 1.53 * k, 0);
+      // 颈（细长）
+      _orgCyl(0.042 * k * lean, 0.050 * k * lean, 0.09 * k, 12, skin, 0.006 * k).position.set(0, 1.51 * k, 0);
       // 胸（肩宽躯干上部）
-      const chest = _ellipsoid(0.165 * k * lean, 0.19 * k, 0.115 * k, 22, skin, 0.010 * k);
-      chest.position.set(0, 1.32 * k, 0);
-      // 腰腹
-      const waist = _ellipsoid(0.122 * k * lean, 0.15 * k, 0.095 * k, 20, skin, 0.010 * k);
-      waist.position.set(0, 1.08 * k, 0);
+      const chest = _ellipsoid(0.160 * k * lean, 0.19 * k, 0.110 * k, 22, skin, 0.008 * k);
+      chest.position.set(0, 1.30 * k, 0);
+      // 腰腹（瘦）
+      const waist = _ellipsoid(0.118 * k * lean, 0.15 * k, 0.090 * k, 20, skin, 0.008 * k);
+      waist.position.set(0, 1.06 * k, 0);
       // 髋
-      const hip = _ellipsoid(0.140 * k * lean, 0.10 * k, 0.105 * k, 20, skin, 0.010 * k);
-      hip.position.set(0, 0.90 * k, 0);
-      // 肩 + 臂 + 手
+      const hip = _ellipsoid(0.135 * k * lean, 0.10 * k, 0.100 * k, 20, skin, 0.008 * k);
+      hip.position.set(0, 0.88 * k, 0);
+      // 肩 + 臂 + 细长手指（原版 Faceling 特征：手指又长又细）
       for (const s of [-1, 1]) {
-        const sh = _ellipsoid(0.052 * k, 0.052 * k, 0.052 * k, 14, skin, 0.008 * k);
-        sh.position.set(s * 0.195 * k * lean, 1.46 * k, 0);
-        _orgTube(s * 0.195 * k * lean, 1.44 * k, 0, s * 0.235 * k * lean, 1.03 * k, 0.01, 0.047 * k, 0.039 * k, skin);
-        _orgTube(s * 0.235 * k * lean, 1.03 * k, 0.01, s * 0.255 * k * lean, 0.62 * k, 0.02, 0.039 * k, 0.029 * k, skin);
-        const hand = _ellipsoid(0.038 * k, 0.072 * k, 0.030 * k, 12, skin, 0.006 * k);
-        hand.position.set(s * 0.255 * k * lean, 0.55 * k, 0.02);
+        const sh = _ellipsoid(0.050 * k, 0.050 * k, 0.050 * k, 14, skin, 0.006 * k);
+        sh.position.set(s * 0.190 * k * lean, 1.44 * k, 0);
+        _orgTube(s * 0.190 * k * lean, 1.42 * k, 0, s * 0.230 * k * lean, 1.01 * k, 0.01, 0.045 * k, 0.037 * k, skin);
+        _orgTube(s * 0.230 * k * lean, 1.01 * k, 0.01, s * 0.250 * k * lean, 0.60 * k, 0.02, 0.037 * k, 0.027 * k, skin);
+        // 掌心
+        const palm = _ellipsoid(0.026 * k, 0.045 * k, 0.024 * k, 10, skin, 0.004 * k);
+        palm.position.set(s * 0.250 * k * lean, 0.56 * k, 0.02);
+        // 4 根细长下垂手指（Faceling 标志）
+        for (let f = 0; f < 4; f++) {
+          const finger = _ellipsoid(0.006 * k, 0.055 * k, 0.006 * k, 8, skin, 0.002 * k);
+          finger.position.set(s * 0.250 * k * lean + (f - 1.5) * 0.011 * k, 0.48 * k, 0.02);
+        }
       }
-      // 腿 + 脚
+      // 腿 + 脚（笔直僵硬）
       for (const s of [-1, 1]) {
-        _orgTube(s * 0.068 * k, 0.88 * k, 0, s * 0.074 * k, 0.46 * k, 0, 0.053 * k, 0.041 * k, skin);
-        _orgTube(s * 0.074 * k, 0.46 * k, 0, s * 0.078 * k, 0.08 * k, 0, 0.041 * k, 0.029 * k, skin);
-        const foot = _ellipsoid(0.043 * k, 0.034 * k, 0.080 * k, 12, skin, 0.006 * k);
-        foot.position.set(s * 0.078 * k, 0.04 * k, 0.035 * k);
+        _orgTube(s * 0.065 * k, 0.86 * k, 0, s * 0.071 * k, 0.44 * k, 0, 0.050 * k, 0.039 * k, skin);
+        _orgTube(s * 0.071 * k, 0.44 * k, 0, s * 0.075 * k, 0.08 * k, 0, 0.039 * k, 0.027 * k, skin);
+        const foot = _ellipsoid(0.042 * k, 0.032 * k, 0.078 * k, 12, skin, 0.004 * k);
+        foot.position.set(s * 0.075 * k, 0.04 * k, 0.035 * k);
       }
       return head;
+    };
+    // ===== 原版后室 Smiler（微笑者）：黑暗里一张发光的巨嘴笑脸 =====
+    const _smiler = () => {
+      const g = new THREE.Group();
+      // 身体：一团几乎纯黑的模糊人形（隐没在黑暗里，只有笑脸可见）
+      const dark = new THREE.MeshStandardMaterial({ color: 0x020204, roughness: 0.95, metalness: 0, emissive: 0x000000, emissiveIntensity: 0 });
+      const body = new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.34, Math.round(20*_HQ), Math.round(18*_HQ)), 0.06), dark);
+      body.position.set(0, 1.10, 0); body.scale.set(1.0, 1.5, 0.6);
+      body.castShadow = true; body.receiveShadow = true; g.add(body);
+      // 发光笑脸材质（白色微黄，强 emissive + bloom 光晕，黑暗中唯一光源）
+      const grinMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: new THREE.Color(0xfff2cc), emissiveIntensity: 6.0, roughness: 0.15, metalness: 0 });
+      grinMat.depthTest = false; grinMat.depthWrite = false; grinMat.fog = false;
+      // 原版 Smiler = 黑暗里一张发光的巨嘴（没有眼睛、没有脸，只有这张笑）——最纯粹、最瘆人
+      // 咧到耳根的巨嘴：一排 emissive 小球沿微笑弧线（两端上翘）
+      const mouthBalls = 19;
+      for (let i = 0; i < mouthBalls; i++) {
+        const t = i / (mouthBalls - 1);   // 0..1
+        const x = (t - 0.5) * 0.82;
+        const y = 1.42 - 0.20 * Math.sin(Math.PI * t);   // 中间低、两端高 = 微笑
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.082, Math.round(14*_HQ), Math.round(14*_HQ)), grinMat);
+        b.position.set(x, y, 0.30);
+        b.scale.set(1.0, 0.72, 0.4);
+        g.add(b);
+      }
+      // 笑脸光晕（柔和白光，紧贴嘴部，让微笑像从黑暗里渗出来）
+      const halo = _makeGlowHaloSprite(0xfff2cc, 0.70);
+      halo.position.set(0, 1.34, 0.1);
+      g.add(halo);
+      // 脸前补一点冷光，让笑脸在黑暗中浮现
+      const l = new THREE.PointLight(0xfff2cc, 1.4, 7);
+      l.position.set(0, 1.40, 0.9); g.add(l);
+      return g;
     };
     const eyeC = def.eyeColor || 0xff2200;
 
     if (this.type === 'weeper') {
-      // === 哭泣者（后室 Faceling）：苍白无面瘦长人形 + 两条黑泪（脸仍无五官）===
-      const skin = _fleshMat(0xe2ddca, 0.26, 'flesh');
-      const head = _faceling(skin, { tall: 1.92, lean: 1.06 });
-      // 黑泪痕：从「本该有眼睛」的位置流下两条粘稠黑液（无眼窝，只有泪线，保留哭泣者标志）
-      const tearMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.25, metalness: 0 });
-      for (let i = 0; i < 4; i++) {
-        _orgTube(-0.045, 1.60 - i * 0.055, 0.148, -0.052, 1.47 - i * 0.075, 0.150, 0.012, 0.007, tearMat);
-        _orgTube(0.045, 1.60 - i * 0.055, 0.148, 0.052, 1.47 - i * 0.075, 0.150, 0.012, 0.007, tearMat);
-      }
+      // === 原版后室 Faceling（无面人）成人型：死白无面、瘦长僵硬、细长手指 ===
+      // 没有任何自创装饰（无黑泪/无眼窝/无发光），就是原版那样「光滑假人头的无面人」
+      const skin = _fleshMat(0xdadad4, 0.30, 'flesh');   // 死白/灰白（原版 Faceling 皮肤）
+      const head = _faceling(skin, { tall: 1.95, lean: 1.10 });
       this._headRef = head; this.headMesh = head;
       this._bodyRef = head;
       return group;
     }
 
     if (this.type === 'hollow') {
-      // === 空心人（后室 Faceling）：骨白无面人形，胸腔是深不见底的黑洞 ===
-      const skin = _fleshMat(0xece7d8, 0.26, 'bone');
-      const head = _faceling(skin, { tall: 1.88, lean: 1.02 });
-      // 胸腔黑洞（空心人的核心——一个「空」的黑洞，不是发光）
-      _void(0.11, 0, 1.22, 0.05);
+      // === 原版后室 Faceling（无面人）儿童型：更矮更瘦、死白无面（原版有成人/儿童两型）===
+      const skin = _fleshMat(0xd4d4ce, 0.32, 'bone');   // 骨白死白
+      const head = _faceling(skin, { tall: 1.45, lean: 1.14 });   // 儿童型：更矮
       this._headRef = head; this.headMesh = head;
       this._bodyRef = head;
       return group;
@@ -12798,34 +12836,20 @@ class Monster {
     }
 
     if (this.type === 'shadow') {
-      // === 暗影：贴地爬行的多肢阴影，几乎全黑，只有一簇眼睛 ===
-      const dark = new THREE.MeshStandardMaterial({ color: 0x06060a, roughness: 0.95, metalness: 0, emissive: 0x10101c, emissiveIntensity: 0.4 });
-      const body = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.4, 16, 12), 0.09), dark));
-      body.position.set(0, 0.16, 0); body.scale.set(1.3, 0.5, 1.6);
-      this._bodyRef = body;
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
-        const dx = Math.cos(ang), dz = Math.sin(ang);
-        _orgTube(dx * 0.5, 0.22, dz * 0.7, dx * 0.9, 0.02, dz * 1.0, 0.03, 0.012, dark);
-        _orgTube(dx * 0.9, 0.02, dz * 1.0, dx * 1.15, 0, dz * 1.25, 0.012, 0.006, dark);
-      }
-      const head = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.2, 14, 12), 0.04), dark));
-      head.position.set(0, 0.22, -0.7); head.scale.set(1.0, 0.6, 1.2);
-      this._headRef = head; this.headMesh = head;
-      const eyeR = 0x8899bb;
-      _glow(eyeR, 0.05, -0.09, 0.26, -0.8, 3.0);
-      _glow(eyeR, 0.05, 0.09, 0.26, -0.8, 3.0);
-      _glow(eyeR, 0.04, -0.05, 0.3, -0.84, 2.6);
-      _glow(eyeR, 0.04, 0.05, 0.3, -0.84, 2.6);
+      // === 原版后室 Smiler（微笑者）：黑暗里只有一张发光的巨嘴笑脸 ===
+      const sm = _smiler();
+      group.add(sm);
+      this._headRef = sm; this.headMesh = sm;
+      this._bodyRef = sm;
       return group;
     }
 
     if (this.type === 'brute') {
-      // === 蛮力者（后室 Faceling）：巨大畸形苍白无面人形，不对称巨臂 ===
-      const skin = _fleshMat(0xcbc2b0, 0.32, 'flesh');   // 病态苍白尸肉（光滑）
-      const rawM = _fleshMat(0xb09e88, 0.40, 'flesh', 0x121008);
-      const head = _faceling(skin, { tall: 2.25, lean: 1.28 });
-      // 右侧巨臂（超大拖地，比例错误的畸形）
+      // === 巨大无面人（原版后室巨型实体变体）：死白无面 + 不对称巨臂 ===
+      const skin = _fleshMat(0xcecec6, 0.34, 'flesh');   // 死白（原版 Faceling 皮肤基调）
+      const rawM = _fleshMat(0xb8b2a4, 0.42, 'flesh', 0x121008);
+      const head = _faceling(skin, { tall: 2.30, lean: 1.30 });
+      // 右侧巨臂（超大拖地，比例错误的畸形——boss 级压迫感）
       _orgTube(0.40, 1.75, -0.05, 0.72, 1.05, -0.02, 0.15, 0.11, skin);
       _orgTube(0.72, 1.05, -0.02, 0.88, 0.28, 0, 0.11, 0.08, rawM);
       const fist = _add(new THREE.Mesh(_organicize(new THREE.SphereGeometry(0.17, 14, 12), 0.02), rawM));
@@ -12933,35 +12957,30 @@ class Monster {
           }
           // 呼吸起伏上下微动
           this.mesh.position.y = this.position.y + Math.abs(Math.sin(t * 2.2)) * 0.04;
-          // ===== 恐怖化怪物：不自然的抽搐/歪头/颤抖（制造不安感）=====
+          // ===== 原版后室恐怖：静止的不自然（Faceling/Smiler 一动不动地站着，恐怖谷核心）=====
           if (this._isHorror) {
             this._twitchT += delta;
             const tt = this._twitchT;
-            // 周期性快速歪头抽搐（每 ~1.8s 猛地一抽）
-            const ph = tt % 1.8;
-            const jerk = ph < 0.12 ? (1 - ph / 0.12) : 0;
             if (this._headRef) {
-              this._headRef.rotation.z = jerk * 0.5 + Math.sin(tt * 6) * 0.06;
-              this._headRef.rotation.x = Math.sin(tt * 4.3) * 0.08;
-              // 头部追踪玩家：眼睛始终盯着你（身体不动时头也扭过来，恐怖核心）
-              if (dist < 15 && playerPos) {
+              // Faceling：几乎静止，只有头部极其缓慢地转向你（像它「在看你」，但身体纹丝不动）
+              this._headRef.rotation.z = Math.sin(tt * 0.7) * 0.02;   // 极缓慢微摆，几乎察觉不到
+              this._headRef.rotation.x = Math.sin(tt * 0.5) * 0.015;
+              // 头部缓慢追踪玩家（0.03 插值，慢到诡异）
+              if (dist < 18 && playerPos) {
                 const _dx = playerPos.x - this.position.x;
                 const _dz = playerPos.z - this.position.z;
                 const targetYaw = Math.atan2(_dx, _dz) - this.mesh.rotation.y;
                 const curYaw = this._headRef.rotation.y || 0;
-                this._headRef.rotation.y = curYaw + (targetYaw - curYaw) * 0.08;
+                this._headRef.rotation.y = curYaw + (targetYaw - curYaw) * 0.03;
               }
             }
-            // 身体不规则颤抖（叠加在呼吸之上）
-            this.mesh.rotation.z += (Math.random() - 0.5) * 0.012;
-            this.mesh.rotation.x += (Math.random() - 0.5) * 0.008;
-            // 幽魂悬浮上下漂移
+            // 幽魂：保持悬浮上下漂移
             if (this.type === 'wraith') {
-              this.mesh.position.y = this.position.y + 0.18 + Math.sin(tt * 3) * 0.08;
+              this.mesh.position.y = this.position.y + 0.18 + Math.sin(tt * 2) * 0.08;
             }
-            // 暗影贴地颤抖
+            // Smiler（shadow）：完全静止，只有笑脸发光（无移动、无抽搐）
             if (this.type === 'shadow') {
-              this.mesh.position.y = this.position.y + 0.03 + Math.sin(tt * 40) * 0.01;
+              this.mesh.position.y = this.position.y + 0.9;
             }
           }
         }
