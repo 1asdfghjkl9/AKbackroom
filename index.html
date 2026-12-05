@@ -981,21 +981,22 @@ const TextureFactory = {
     ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
     // ===== 尸体皮肤质感（恐怖元素占主导，肉眼清晰可见）=====
     // 1) 尸斑（livor mortis）：大片青紫/紫红淤青，尸血坠积——苍白皮肤上最瘆人的病态斑
-    for (let i = 0; i < 70; i++) {
-      const x = Math.random()*size, y = Math.random()*size, rr = 60+Math.random()*150;
-      const R = 120 + Math.random()*50, G = 78 + Math.random()*36, B = 118 + Math.random()*58; // 青紫/紫红
+    // 数量/透明度克制：尸斑是「局部病变」，死白底色必须占主导，否则整具尸体变暗发脏
+    for (let i = 0; i < 42; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 55+Math.random()*110;
+      const R = 120 + Math.random()*50, G = 82 + Math.random()*34, B = 120 + Math.random()*54; // 青紫/紫红
       const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
-      g.addColorStop(0, `rgba(${R|0},${G|0},${B|0},${0.48+Math.random()*0.28})`);
-      g.addColorStop(0.55, `rgba(${R|0},${G|0},${B|0},${0.28+Math.random()*0.18})`);
+      g.addColorStop(0, `rgba(${R|0},${G|0},${B|0},${0.36+Math.random()*0.20})`);
+      g.addColorStop(0.55, `rgba(${R|0},${G|0},${B|0},${0.20+Math.random()*0.14})`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
     }
     // 2) 腐败黄绿斑（尸身腐烂的淡黄/橄榄绿，不规则块，边缘不规则）
-    for (let i = 0; i < 44; i++) {
-      const x = Math.random()*size, y = Math.random()*size, rr = 40+Math.random()*100;
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 38+Math.random()*80;
       const R = 148+Math.random()*44, G = 132+Math.random()*34, B = 62+Math.random()*38;
       const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
-      g.addColorStop(0, `rgba(${R|0},${G|0},${B|0},${0.38+Math.random()*0.24})`);
+      g.addColorStop(0, `rgba(${R|0},${G|0},${B|0},${0.28+Math.random()*0.16})`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.beginPath();
       const pts = 7;
@@ -1003,19 +1004,19 @@ const TextureFactory = {
       ctx.closePath(); ctx.fill();
     }
     // 3) 溃烂深斑（暗褐/暗红，边缘破烂，像皮肤烂掉、腐肉外翻）
-    for (let i = 0; i < 30; i++) {
-      const x = Math.random()*size, y = Math.random()*size, rr = 26+Math.random()*80;
+    for (let i = 0; i < 18; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 24+Math.random()*60;
       const R = 78+Math.random()*40, G = 52+Math.random()*26, B = 46+Math.random()*26;
-      ctx.fillStyle = `rgba(${R|0},${G|0},${B|0},${0.34+Math.random()*0.26})`;
+      ctx.fillStyle = `rgba(${R|0},${G|0},${B|0},${0.26+Math.random()*0.18})`;
       ctx.beginPath();
       const pts = 11;
       for (let p = 0; p <= pts; p++) { const a = p/pts*Math.PI*2, rad = rr*(0.6+Math.random()*0.8); const px = x+Math.cos(a)*rad, py = y+Math.sin(a)*rad; p ? ctx.lineTo(px,py) : ctx.moveTo(px,py); }
       ctx.closePath(); ctx.fill();
     }
     // 4) 青黑血管网（半透明苍白皮肤下凸起的粗静脉，恐怖谷核心）
-    for (let i = 0; i < 110; i++) {
-      const w = 2.0 + Math.random()*3.6;
-      ctx.strokeStyle = `rgba(58,72,88,${0.42+Math.random()*0.24})`;
+    for (let i = 0; i < 70; i++) {
+      const w = 2.0 + Math.random()*3.2;
+      ctx.strokeStyle = `rgba(58,72,88,${0.32+Math.random()*0.16})`;
       ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath();
       let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
@@ -1028,9 +1029,9 @@ const TextureFactory = {
       ctx.stroke();
     }
     // 5) 皮肤褶皱/皱纹（深灰沟壑，无面头有松弛皮肤）
-    ctx.strokeStyle = 'rgba(52,52,58,0.36)';
+    ctx.strokeStyle = 'rgba(52,52,58,0.26)';
     ctx.lineCap = 'round';
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 90; i++) {
       ctx.lineWidth = 1.0 + Math.random()*2.0;
       ctx.beginPath();
       let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
@@ -1044,7 +1045,127 @@ const TextureFactory = {
       ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},${0.22+Math.random()*0.24})`;
       ctx.fillRect(x, y, 1, 1);
     }
-    if (style === 'slime') {
+    // 7) 伤口撕裂（皮肉绽开的裂口：发白外翻的皮下组织 + 暗红血肉内部，恐怖感最强）
+    // 克制数量/透明度：伤口是「局部病变点」，不能把整具尸体染成暗红
+    for (let i = 0; i < 8; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      const len = 45 + Math.random()*110;
+      const ang = Math.random()*Math.PI;
+      const pts = [];
+      let cx = x, cy = y;
+      for (let j = 0; j <= 5; j++) { pts.push([cx, cy]); cx += Math.cos(ang)*len/5 + (Math.random()-0.5)*20; cy += Math.sin(ang)*len/5 + (Math.random()-0.5)*20; }
+      // 发白外翻的皮下组织（裂口边缘）
+      ctx.strokeStyle = `rgba(220,206,192,${0.30+Math.random()*0.18})`;
+      ctx.lineWidth = 5 + Math.random()*6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+      ctx.stroke();
+      // 暗红血肉内部
+      ctx.strokeStyle = `rgba(70,20,18,${0.45+Math.random()*0.20})`;
+      ctx.lineWidth = 2.5 + Math.random()*3.0; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+      ctx.stroke();
+    }
+    // 8) 血痕（暗红涂抹/滴落，干涸血迹）
+    for (let i = 0; i < 10; i++) {
+      ctx.strokeStyle = `rgba(62,17,17,${0.20+Math.random()*0.18})`;
+      ctx.lineWidth = 3 + Math.random()*8; ctx.lineCap = 'round';
+      ctx.beginPath();
+      let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
+      for (let j = 0; j < 5; j++) { x += (Math.random()-0.5)*150; y += (Math.random()-0.5)*95; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    // 9) 缝合线（黑色 X 形针脚，成对排列——像被缝起来的尸块，Frankenstein 拼尸感）
+    for (let i = 0; i < 5; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      const ang = Math.random()*Math.PI;
+      const spacing = 11 + Math.random()*7;
+      const n = (4 + Math.random()*5) | 0;
+      for (let j = 0; j < n; j++) {
+        const px = x + Math.cos(ang)*j*spacing, py = y + Math.sin(ang)*j*spacing;
+        const s = 4 + Math.random()*3.5;
+        ctx.strokeStyle = `rgba(18,14,14,${0.50+Math.random()*0.30})`;
+        ctx.lineWidth = 1.2 + Math.random()*1.3; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px - s, py - s); ctx.lineTo(px + s, py + s);
+        ctx.moveTo(px - s, py + s); ctx.lineTo(px + s, py - s);
+        ctx.stroke();
+      }
+    }
+    // 10) 腐烂坑洞（深黑洞心 + 黄绿腐败环，皮肤烂穿）
+    for (let i = 0; i < 7; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 9 + Math.random()*22;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr*1.7);
+      g.addColorStop(0, 'rgba(122,112,52,0.42)');
+      g.addColorStop(0.55, 'rgba(92,98,60,0.24)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr*1.7, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = `rgba(32,20,18,${0.52+Math.random()*0.16})`;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
+    }
+    // 11) 蛆虫（淡黄白小椭圆，聚集成堆，恶心到极致）
+    for (let i = 0; i < 7; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      for (let j = 0; j < 12; j++) {
+        const ox = x + (Math.random()-0.5)*46, oy = y + (Math.random()-0.5)*46;
+        ctx.fillStyle = `rgba(228,222,196,${0.52+Math.random()*0.28})`;
+        ctx.beginPath();
+        ctx.ellipse(ox, oy, 2.4+Math.random()*2.2, 1.2+Math.random()*1.0, Math.random()*Math.PI, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+    if (style === 'face') {
+      // === 无面头专项：脸皮被缝死的病态区域（恐怖谷巅峰）===
+      // 竖直主缝合线（像脸原本的五官被一道竖直的线缝死了）
+      const fx = size/2, fy = size*0.30, flen = size*0.42;
+      ctx.strokeStyle = 'rgba(14,10,10,0.72)';
+      ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy + flen); ctx.stroke();
+      // X 形针脚横跨竖线
+      const stitchN = 15;
+      for (let j = 0; j < stitchN; j++) {
+        const py = fy + j*flen/stitchN;
+        const s = 6.5;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(fx - s, py - s*0.6); ctx.lineTo(fx + s, py + s*0.6);
+        ctx.moveTo(fx - s, py + s*0.6); ctx.lineTo(fx + s, py - s*0.6);
+        ctx.stroke();
+      }
+      // 密集青紫尸斑（坠积斑集中在"脸部"，病态淤青）
+      for (let i = 0; i < 10; i++) {
+        const x = Math.random()*size, y = Math.random()*size, rr = 42+Math.random()*88;
+        const R = 98+Math.random()*42, G = 68+Math.random()*32, B = 108+Math.random()*52;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+        g.addColorStop(0, `rgba(${R|0},${G|0},${B|0},${0.36+Math.random()*0.18})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
+      }
+      // 粗凸起血管（脸皮下的静脉比身体更明显）
+      for (let i = 0; i < 18; i++) {
+        ctx.strokeStyle = `rgba(48,60,76,${0.48+Math.random()*0.24})`;
+        ctx.lineWidth = 2.2 + Math.random()*3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
+        const seg = (4 + Math.random()*5) | 0;
+        for (let j = 0; j < seg; j++) { x += (Math.random()-0.5)*150; y += (Math.random()-0.5)*150; ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+      // 泪痕状暗红血痕（从"眼位"向下淌的干涸血迹，暗示被缝掉的眼睛）
+      for (let s of [-1, 1]) {
+        const ex = size/2 + s*size*0.10, ey = size*0.42;
+        ctx.strokeStyle = 'rgba(56,13,13,0.40)';
+        ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        for (let j = 0; j < 3; j++) {
+          ctx.beginPath();
+          ctx.moveTo(ex + (Math.random()-0.5)*10, ey);
+          let ly = ey;
+          for (let q = 0; q < 4; q++) { ly += 16 + Math.random()*18; ctx.lineTo(ex + (Math.random()-0.5)*14, ly); }
+          ctx.stroke();
+        }
+      }
+    } else if (style === 'slime') {
       // 裹尸布：灰白纤维纹 + 霉污
       for (let i = 0; i < 70; i++) { ctx.strokeStyle = `rgba(226,224,214,${0.12+Math.random()*0.16})`; ctx.lineWidth=1+Math.random()*2; ctx.beginPath(); let x=Math.random()*size,y=Math.random()*size; ctx.moveTo(x,y); for(let j=0;j<5;j++){x+=(Math.random()-0.5)*120;y+=(Math.random()-0.5)*120;ctx.lineTo(x,y);} ctx.stroke(); }
       for (let i = 0; i < 50; i++) { ctx.fillStyle = `rgba(88,94,74,${0.14+Math.random()*0.18})`; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, 12+Math.random()*46, 0, Math.PI*2); ctx.fill(); }
@@ -6628,6 +6749,8 @@ class Monster {
     this._gltfModel = null;
     this._headRef = null;   // 恐怖化：头部引用（用于抽搐/歪头动画）
     this._twitchT = Math.random() * 10;
+    this._glitchT = 3 + Math.random() * 6;   // 「坏掉」式抽搐：距下次触发的时间（秒）
+    this._glitchDur = 0;                     // 当前抽搐剩余时长
     this.mesh = this._createModel();
     this.mesh.userData.monster = this;
     this.mesh.position.copy(this.position);
@@ -12767,8 +12890,9 @@ class Monster {
       const o = opts || {};
       const k = (o.tall || 1.85) / 1.85;   // 整体缩放
       const lean = o.lean || 1.0;          // 瘦长系数
-      // 头：完美光滑无面椭圆（无任何噪声置换——原版 Faceling 是光滑假人头，不是凹凸肿瘤）
-      const head = _smoothHead(0.140 * k, 0.172 * k, 0.145 * k, 32, skin);
+      // 头：用专项"脸皮"贴图（o.headSkin），完美光滑无面椭圆 + 被缝死的病态脸皮
+      const headMat = o.headSkin || skin;
+      const head = _smoothHead(0.140 * k, 0.172 * k, 0.145 * k, 32, headMat);
       head.position.set(0, 1.66 * k, 0);
       head.userData.isHead = true;
       // 颈（细长）
@@ -12842,9 +12966,10 @@ class Monster {
 
     if (this.type === 'weeper') {
       // === 原版后室 Faceling（无面人）成人型：死白无面、瘦长僵硬、细长手指 ===
-      // 没有任何自创装饰（无黑泪/无眼窝/无发光），就是原版那样「光滑假人头的无面人」
-      const skin = _fleshMat(0xdadad4, 0.58, 'flesh');   // 死白/灰白（原版 Faceling 皮肤，粗糙像尸体）
-      const head = _faceling(skin, { tall: 1.95, lean: 1.10 });
+      // 身体用普通尸体皮，头用「被缝死的脸皮」专项贴图（竖直缝合线 + 尸斑 + 血管）
+      const skin = _fleshMat(0xe3e3dd, 0.58, 'flesh');   // 死白（原版 Faceling 皮肤，粗糙像尸体）
+      const headSkin = _fleshMat(0xe1e1db, 0.62, 'face'); // 无面头专项：脸皮被缝死
+      const head = _faceling(skin, { tall: 1.95, lean: 1.10, headSkin });
       this._headRef = head; this.headMesh = head;
       this._bodyRef = head;
       return group;
@@ -12852,8 +12977,9 @@ class Monster {
 
     if (this.type === 'hollow') {
       // === 原版后室 Faceling（无面人）儿童型：更矮更瘦、死白无面（原版有成人/儿童两型）===
-      const skin = _fleshMat(0xd4d4ce, 0.60, 'bone');   // 骨白死白
-      const head = _faceling(skin, { tall: 1.45, lean: 1.14 });   // 儿童型：更矮
+      const skin = _fleshMat(0xdfdfd9, 0.60, 'bone');   // 骨白死白
+      const headSkin = _fleshMat(0xdddDd7, 0.62, 'face'); // 儿童无面头：更青灰的脸皮
+      const head = _faceling(skin, { tall: 1.45, lean: 1.14, headSkin });   // 儿童型：更矮
       this._headRef = head; this.headMesh = head;
       this._bodyRef = head;
       return group;
@@ -12861,7 +12987,7 @@ class Monster {
 
     if (this.type === 'wraith') {
       // === 幽魂（后室实体）：灰白裹尸布，兜帽下露出的脸是光滑无面（恐怖谷）===
-      const cloth = _fleshMat(0xd2cfc6, 0.70, 'slime');   // 灰白裹尸布
+      const cloth = _fleshMat(0xdcdad2, 0.70, 'slime');   // 灰白裹尸布
       const shroud = _add(new THREE.Mesh(_organicize(new THREE.ConeGeometry(0.5, 1.7, 20), 0.05), cloth));
       shroud.position.set(0, 0.85, 0);
       for (let i = 0; i < 7; i++) {
@@ -12890,9 +13016,10 @@ class Monster {
 
     if (this.type === 'brute') {
       // === 巨大无面人（原版后室巨型实体变体）：死白无面 + 不对称巨臂 ===
-      const skin = _fleshMat(0xcecec6, 0.56, 'flesh');   // 死白（原版 Faceling 皮肤基调）
+      const skin = _fleshMat(0xdbdbd3, 0.56, 'flesh');   // 死白（原版 Faceling 皮肤基调）
       const rawM = _fleshMat(0xb8b2a4, 0.60, 'flesh', 0x121008);
-      const head = _faceling(skin, { tall: 2.30, lean: 1.30 });
+      const headSkin = _fleshMat(0xd9d9d1, 0.62, 'face'); // 巨型无面头：更灰白的脸皮
+      const head = _faceling(skin, { tall: 2.30, lean: 1.30, headSkin });
       // 右侧巨臂（超大拖地，比例错误的畸形——boss 级压迫感）
       _orgTube(0.40, 1.75, -0.05, 0.72, 1.05, -0.02, 0.15, 0.11, skin);
       _orgTube(0.72, 1.05, -0.02, 0.88, 0.28, 0, 0.11, 0.08, rawM);
@@ -13005,17 +13132,33 @@ class Monster {
           if (this._isHorror) {
             this._twitchT += delta;
             const tt = this._twitchT;
+            // 「坏掉」式抽搐计时器：长时间静止后，头部突然极快地卡顿抽搐一下（神经系统坏掉），再恢复静止
+            if (this._glitchDur > 0) {
+              this._glitchDur -= delta;
+              if (this._glitchDur <= 0) { this._glitchDur = 0; this._glitchT = 3 + Math.random() * 7; }
+            } else {
+              this._glitchT -= delta;
+              if (this._glitchT <= 0) this._glitchDur = 0.12 + Math.random() * 0.14; // 短暂爆发
+            }
             if (this._headRef) {
-              // Faceling：几乎静止，只有头部极其缓慢地转向你（像它「在看你」，但身体纹丝不动）
-              this._headRef.rotation.z = Math.sin(tt * 0.7) * 0.02;   // 极缓慢微摆，几乎察觉不到
-              this._headRef.rotation.x = Math.sin(tt * 0.5) * 0.015;
-              // 头部缓慢追踪玩家（0.03 插值，慢到诡异）
-              if (dist < 18 && playerPos) {
-                const _dx = playerPos.x - this.position.x;
-                const _dz = playerPos.z - this.position.z;
-                const targetYaw = Math.atan2(_dx, _dz) - this.mesh.rotation.y;
-                const curYaw = this._headRef.rotation.y || 0;
-                this._headRef.rotation.y = curYaw + (targetYaw - curYaw) * 0.03;
+              if (this._glitchDur > 0) {
+                // 坏掉：高频小幅卡顿抽搐（像关节锁死/神经痉挛），只持续一瞬间
+                const g = this._glitchDur;
+                this._headRef.rotation.z = (Math.random() - 0.5) * 0.24;
+                this._headRef.rotation.x = (Math.random() - 0.5) * 0.20;
+                this._headRef.rotation.y = (this._headRef.rotation.y || 0) + (Math.random() - 0.5) * 0.30;
+              } else {
+                // Faceling：几乎静止，只有头部极其缓慢地转向你（像它「在看你」，但身体纹丝不动）
+                this._headRef.rotation.z = Math.sin(tt * 0.7) * 0.02;   // 极缓慢微摆，几乎察觉不到
+                this._headRef.rotation.x = Math.sin(tt * 0.5) * 0.015;
+                // 头部缓慢追踪玩家（0.03 插值，慢到诡异）
+                if (dist < 18 && playerPos) {
+                  const _dx = playerPos.x - this.position.x;
+                  const _dz = playerPos.z - this.position.z;
+                  const targetYaw = Math.atan2(_dx, _dz) - this.mesh.rotation.y;
+                  const curYaw = this._headRef.rotation.y || 0;
+                  this._headRef.rotation.y = curYaw + (targetYaw - curYaw) * 0.03;
+                }
               }
             }
             // 幽魂：保持悬浮上下漂移
