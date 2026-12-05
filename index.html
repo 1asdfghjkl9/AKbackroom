@@ -979,40 +979,84 @@ const TextureFactory = {
     const hex = '#' + (baseColor || 0xcfcbbf).toString(16).padStart(6, '0');
     const r0 = parseInt(hex.substr(1,2),16), g0 = parseInt(hex.substr(3,2),16), b0 = parseInt(hex.substr(5,2),16);
     ctx.fillStyle = hex; ctx.fillRect(0, 0, size, size);
-    // 细腻毛孔（密集微点，让皮肤有真实质感而非塑料）
-    for (let i = 0; i < 22000; i++) {
-      const x = Math.random()*size, y = Math.random()*size;
-      const v = (Math.random()-0.5)*14;
-      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},0.18)`;
-      ctx.fillRect(x, y, 1, 1);
+    // ===== 尸体皮肤质感（恐怖元素占主导，肉眼清晰可见）=====
+    // 1) 尸斑（livor mortis）：大片青紫/紫红淤青，尸血坠积——苍白皮肤上最瘆人的病态斑
+    for (let i = 0; i < 70; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 60+Math.random()*150;
+      const R = 120 + Math.random()*50, G = 78 + Math.random()*36, B = 118 + Math.random()*58; // 青紫/紫红
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+      g.addColorStop(0, `rgba(${R|0},${G|0},${B|0},${0.48+Math.random()*0.28})`);
+      g.addColorStop(0.55, `rgba(${R|0},${G|0},${B|0},${0.28+Math.random()*0.18})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
     }
-    // 极淡色斑（蜡质不均）
-    for (let i = 0; i < 90; i++) {
-      const x = Math.random()*size, y = Math.random()*size, rr = 10+Math.random()*50;
-      const v = (Math.random()-0.5)*9;
-      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},${0.05+Math.random()*0.10})`;
-      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI*2); ctx.fill();
+    // 2) 腐败黄绿斑（尸身腐烂的淡黄/橄榄绿，不规则块，边缘不规则）
+    for (let i = 0; i < 44; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 40+Math.random()*100;
+      const R = 148+Math.random()*44, G = 132+Math.random()*34, B = 62+Math.random()*38;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+      g.addColorStop(0, `rgba(${R|0},${G|0},${B|0},${0.38+Math.random()*0.24})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath();
+      const pts = 7;
+      for (let p = 0; p <= pts; p++) { const a = p/pts*Math.PI*2, rad = rr*(0.7+Math.random()*0.6); const px = x+Math.cos(a)*rad, py = y+Math.sin(a)*rad; p ? ctx.lineTo(px,py) : ctx.moveTo(px,py); }
+      ctx.closePath(); ctx.fill();
     }
-    // 皮下淡青血管（后室 Faceling 半透明苍白皮肤的毛细血管，恐怖谷细节）
-    ctx.strokeStyle = 'rgba(120,130,140,0.10)';
-    for (let i = 0; i < 40; i++) {
-      ctx.lineWidth = 1 + Math.random()*2.2;
+    // 3) 溃烂深斑（暗褐/暗红，边缘破烂，像皮肤烂掉、腐肉外翻）
+    for (let i = 0; i < 30; i++) {
+      const x = Math.random()*size, y = Math.random()*size, rr = 26+Math.random()*80;
+      const R = 78+Math.random()*40, G = 52+Math.random()*26, B = 46+Math.random()*26;
+      ctx.fillStyle = `rgba(${R|0},${G|0},${B|0},${0.34+Math.random()*0.26})`;
+      ctx.beginPath();
+      const pts = 11;
+      for (let p = 0; p <= pts; p++) { const a = p/pts*Math.PI*2, rad = rr*(0.6+Math.random()*0.8); const px = x+Math.cos(a)*rad, py = y+Math.sin(a)*rad; p ? ctx.lineTo(px,py) : ctx.moveTo(px,py); }
+      ctx.closePath(); ctx.fill();
+    }
+    // 4) 青黑血管网（半透明苍白皮肤下凸起的粗静脉，恐怖谷核心）
+    for (let i = 0; i < 110; i++) {
+      const w = 2.0 + Math.random()*3.6;
+      ctx.strokeStyle = `rgba(58,72,88,${0.42+Math.random()*0.24})`;
+      ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath();
       let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
-      for (let j = 0; j < 6; j++) { x += (Math.random()-0.5)*110; y += (Math.random()-0.5)*110; ctx.lineTo(x, y); }
+      const seg = (5 + Math.random()*6) | 0;
+      for (let j = 0; j < seg; j++) {
+        x += (Math.random()-0.5)*170; y += (Math.random()-0.5)*170;
+        ctx.lineTo(x, y);
+        if (Math.random() < 0.4) { const bx=x, by=y; x += (Math.random()-0.5)*70; y += (Math.random()-0.5)*70; ctx.lineTo(x,y); ctx.moveTo(bx,by); }
+      }
       ctx.stroke();
     }
-    if (style === 'slime') {
-      // 裹尸布：灰白纤维纹
-      for (let i = 0; i < 30; i++) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, 18+Math.random()*42, 0, Math.PI*2); ctx.fill(); }
-    } else if (style === 'bone') {
-      // 骨白：高光点
-      for (let i = 0; i < 60; i++) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(Math.random()*size, Math.random()*size, 2, 2); }
+    // 5) 皮肤褶皱/皱纹（深灰沟壑，无面头有松弛皮肤）
+    ctx.strokeStyle = 'rgba(52,52,58,0.36)';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 130; i++) {
+      ctx.lineWidth = 1.0 + Math.random()*2.0;
+      ctx.beginPath();
+      let x = Math.random()*size, y = Math.random()*size; ctx.moveTo(x, y);
+      for (let j = 0; j < 5; j++) { x += (Math.random()-0.5)*100; y += (Math.random()-0.5)*100; ctx.lineTo(x, y); }
+      ctx.stroke();
     }
-    // 蜡质高光颗粒（光滑苍白皮肤的反光点）
-    for (let i = 0; i < 400; i++) { ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(Math.random()*size, Math.random()*size, 1, 1); }
+    // 6) 密集毛孔（明显色差，真实皮肤肌理）
+    for (let i = 0; i < 28000; i++) {
+      const x = Math.random()*size, y = Math.random()*size;
+      const v = (Math.random()-0.5)*46;
+      ctx.fillStyle = `rgba(${Math.max(0,Math.min(255,r0+v))},${Math.max(0,Math.min(255,g0+v))},${Math.max(0,Math.min(255,b0+v))},${0.22+Math.random()*0.24})`;
+      ctx.fillRect(x, y, 1, 1);
+    }
+    if (style === 'slime') {
+      // 裹尸布：灰白纤维纹 + 霉污
+      for (let i = 0; i < 70; i++) { ctx.strokeStyle = `rgba(226,224,214,${0.12+Math.random()*0.16})`; ctx.lineWidth=1+Math.random()*2; ctx.beginPath(); let x=Math.random()*size,y=Math.random()*size; ctx.moveTo(x,y); for(let j=0;j<5;j++){x+=(Math.random()-0.5)*120;y+=(Math.random()-0.5)*120;ctx.lineTo(x,y);} ctx.stroke(); }
+      for (let i = 0; i < 50; i++) { ctx.fillStyle = `rgba(88,94,74,${0.14+Math.random()*0.18})`; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, 12+Math.random()*46, 0, Math.PI*2); ctx.fill(); }
+    } else if (style === 'bone') {
+      // 骨白儿童：更青灰，血管更细密
+      for (let i = 0; i < 140; i++) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(Math.random()*size, Math.random()*size, 2, 2); }
+      for (let i = 0; i < 50; i++) { ctx.strokeStyle = `rgba(80,96,110,${0.18+Math.random()*0.18})`; ctx.lineWidth=0.8+Math.random()*1.6; ctx.beginPath(); let x=Math.random()*size,y=Math.random()*size; ctx.moveTo(x,y); for(let j=0;j<6;j++){x+=(Math.random()-0.5)*110;y+=(Math.random()-0.5)*110;ctx.lineTo(x,y);} ctx.stroke(); }
+    }
+    // 蜡质高光颗粒（尸体皮肤局部仍有一点反光）
+    for (let i = 0; i < 600; i++) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(Math.random()*size, Math.random()*size, 1, 1); }
     const normalTex = this._generateNormalMap(ctx, size);
-    const roughTex = this._generateRoughnessMap(ctx, size, 0.42);
+    const roughTex = this._generateRoughnessMap(ctx, size, 0.60);
     const tex = this._toTexture();
     tex.userData = { normalMap: normalTex, roughnessMap: roughTex };
     this._cache[key] = tex;
@@ -12643,14 +12687,14 @@ class Monster {
     const def = this.def;
     const group = new THREE.Group();
     const _add = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh; };
-    // PBR 病态皮肤材质：苍白尸体色 + 冷灰微自发光（黑暗中呈苍白鬼影，日式恐怖而非恶魔卡通）
+    // PBR 尸体皮肤材质：苍白尸体色 + 极弱冷灰自发光（不能把贴图细节打平）
     const _fleshMat = (color, roughness, style, emissive) => {
       const tex = TextureFactory.paleSkinTexture(color, style);
       // 关键：贴图已含颜色（sRGB 解码），材质 color 必须为白，否则会二次变暗（脏皮根因）
       const m = new THREE.MeshStandardMaterial({
         color: 0xffffff, roughness: roughness, metalness: 0.0,
-        map: tex, normalMap: tex.userData.normalMap,
-        emissive: emissive || 0x2a2820, emissiveIntensity: 0.20
+        map: tex, normalMap: tex.userData.normalMap, roughnessMap: tex.userData.roughnessMap,
+        emissive: emissive || 0x0e0d0b, emissiveIntensity: 0.06
       });
       return m;
     };
@@ -12799,7 +12843,7 @@ class Monster {
     if (this.type === 'weeper') {
       // === 原版后室 Faceling（无面人）成人型：死白无面、瘦长僵硬、细长手指 ===
       // 没有任何自创装饰（无黑泪/无眼窝/无发光），就是原版那样「光滑假人头的无面人」
-      const skin = _fleshMat(0xdadad4, 0.30, 'flesh');   // 死白/灰白（原版 Faceling 皮肤）
+      const skin = _fleshMat(0xdadad4, 0.58, 'flesh');   // 死白/灰白（原版 Faceling 皮肤，粗糙像尸体）
       const head = _faceling(skin, { tall: 1.95, lean: 1.10 });
       this._headRef = head; this.headMesh = head;
       this._bodyRef = head;
@@ -12808,7 +12852,7 @@ class Monster {
 
     if (this.type === 'hollow') {
       // === 原版后室 Faceling（无面人）儿童型：更矮更瘦、死白无面（原版有成人/儿童两型）===
-      const skin = _fleshMat(0xd4d4ce, 0.32, 'bone');   // 骨白死白
+      const skin = _fleshMat(0xd4d4ce, 0.60, 'bone');   // 骨白死白
       const head = _faceling(skin, { tall: 1.45, lean: 1.14 });   // 儿童型：更矮
       this._headRef = head; this.headMesh = head;
       this._bodyRef = head;
@@ -12846,8 +12890,8 @@ class Monster {
 
     if (this.type === 'brute') {
       // === 巨大无面人（原版后室巨型实体变体）：死白无面 + 不对称巨臂 ===
-      const skin = _fleshMat(0xcecec6, 0.34, 'flesh');   // 死白（原版 Faceling 皮肤基调）
-      const rawM = _fleshMat(0xb8b2a4, 0.42, 'flesh', 0x121008);
+      const skin = _fleshMat(0xcecec6, 0.56, 'flesh');   // 死白（原版 Faceling 皮肤基调）
+      const rawM = _fleshMat(0xb8b2a4, 0.60, 'flesh', 0x121008);
       const head = _faceling(skin, { tall: 2.30, lean: 1.30 });
       // 右侧巨臂（超大拖地，比例错误的畸形——boss 级压迫感）
       _orgTube(0.40, 1.75, -0.05, 0.72, 1.05, -0.02, 0.15, 0.11, skin);
